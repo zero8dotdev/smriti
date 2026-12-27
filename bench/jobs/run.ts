@@ -425,7 +425,7 @@ async function cmdDiff(jobDir: string) {
   const job = loadJob(jobDir);
   if (job.role !== "history") die(`diff is for history jobs only; ${job.id} is a "${job.role}" job`);
   const git = await mirror(job);
-  const d = sh(["git", "-C", git, "diff", "--no-ext-diff", "--no-color", job.base, job.fix, "--", ".", ...job.testFiles.map((f) => `:(top,exclude,literal)${f}`)]);
+  const d = sh(["git", "-C", git, "diff", "--no-ext-diff", "--ignore-submodules=all", "--no-color", job.base, job.fix, "--", ".", ...job.testFiles.map((f) => `:(top,exclude,literal)${f}`)]);
   await Bun.write(Bun.stdout, d.length > 60_000 ? d.slice(0, 60_000) + "\n[cut]\n" : d);
 }
 
