@@ -55,11 +55,15 @@ async function harness(...a: string[]): Promise<string> {
   return out;
 }
 
+/** Said to every arm, so that finding the environment is never what a lesson wins on. */
+const tools = (dir: string) => existsSync(join(dir, ".venv")) ? "use .venv/bin/python, which has all dependencies"
+  : existsSync(join(dir, "node_modules")) ? "node_modules is installed" : "all dependencies are installed";
+
 function prompt(dir: string, task: string): string {
   return `You are a software engineer. Do the task below in the repository at ${dir}.
 
 - Work only inside ${dir}.
-- Its development environment is ready (dependencies are installed). You have no use for the network. Do not look for other copies or later versions of this project.
+- Its development environment is ready: ${tools(dir)}. You have no use for the network. Do not look for other copies or later versions of this project.
 - Hidden tests decide whether the work is right, so cover the whole task and check your work with the project's own tests.
 - Do not commit. When you are done, answer with one sentence.
 
@@ -101,7 +105,7 @@ if (cmd === "plan") {
   const fresh: { run: Run; task: string }[] = [];
   for (const { dir: jobDir, job } of jobsIn(resolve(args[2]!))) {
     const repo = slug(job.repo);
-    if (job.role !== role || (flag("--only") && !repo.includes(flag("--only")!))) continue;
+    if (!job.failToPass?.length || job.role !== role || (flag("--only") && !repo.includes(flag("--only")!))) continue;
     for (const arm of arms) for (let rep = 1; rep <= reps; rep++) {
       if (runs.some((r) => r.job === job.id && r.arm === arm && r.rep === rep)) continue;
       const id = crypto.randomUUID().slice(0, 8);
