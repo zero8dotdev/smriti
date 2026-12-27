@@ -192,3 +192,15 @@ test("a failure hidden by `; echo` or a pipe still brings up the lesson, once", 
   expect(call("bash build.sh; echo exit=$?", "ERROR: build mode missing (E4471)\nexit=3")).toContain("--mode=zeta");
   expect(call("bash build.sh; echo exit=$?", "ERROR: build mode missing (E4471)\nexit=3")).toBe("");
 });
+
+test("a lesson about a file comes up when the file is opened, also through the shell, once", () => {
+  lesson({ project: "app", title: "Rates", trigger: "x", lesson: "Rates are in paise.", files: ["src/billing/rates.ts", "src/tax/"] });
+  const dir = join(mkdtempSync(join(tmpdir(), "smriti-hook-")), "app");
+  mkdirSync(join(dir, ".git"), { recursive: true });
+  const call = (session_id: string, tool_name: string, tool_input: any) =>
+    handleHook(db, { hook_event_name: "PostToolUse", session_id, cwd: dir, tool_name, tool_input, tool_response: {} });
+  expect(call("a", "Read", { file_path: `${dir}/src/other.ts` })).toBe("");
+  expect(call("a", "Read", { file_path: `${dir}/src/billing/rates.ts` })).toContain("paise");
+  expect(call("a", "Edit", { file_path: `${dir}/src/billing/rates.ts` })).toBe("");
+  expect(call("b", "Bash", { command: "sed -n 1,40p src/tax/gst.ts" })).toContain("paise");
+});

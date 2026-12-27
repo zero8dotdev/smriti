@@ -216,7 +216,7 @@ Never write: advice true in any repository ("run the tests", "read the code"), a
 How this session ended: ${outcome.passed === null ? "unknown" : outcome.passed ? "the work was correct" : "the work was NOT correct"}.${outcome.notes ? `\n${redact(clip(outcome.notes, 4000)).text}` : ""}
 ${known.length ? `\nAlready known, do not repeat; if the session shows one is wrong, add {"wrong": "<id>", "quote": "..."}:\n${known.map((l) => `- [${l.id}] ${l.title}: ${l.lesson}`).join("\n")}\n` : ""}
 Answer with a JSON array only. Each item:
-{"title": "under 100 characters", "trigger": "when it applies: the kind of task, area, file and function names an agent would be dealing with", "lesson": "under 500 characters", "files": ["paths it is about"], "always": true only if every task in this repository needs it, "quote": "10 to 200 characters copied exactly from the text below that prove it"}
+{"title": "under 100 characters", "trigger": "when it applies: the kind of task, area, file and function names an agent would be dealing with", "lesson": "under 500 characters", "files": ["the files or folders (ending in /) where an agent at work needs this lesson: it is shown when one is opened, so name the narrowest that fits every task it helps"], "always": true only if every task in this repository needs it, "quote": "10 to 200 characters copied exactly from the text below that prove it"}
 
 <session>
 ${condense(session)}

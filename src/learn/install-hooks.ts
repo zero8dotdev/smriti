@@ -10,7 +10,7 @@ const EVENTS: Record<string, { matcher?: string }> = {
   SessionStart: {},
   SubagentStart: {},
   UserPromptSubmit: {},
-  PostToolUse: { matcher: "Bash" },
+  PostToolUse: { matcher: "Bash|Read|Edit|Write|Grep" },
   PostToolUseFailure: { matcher: "Bash" },
   // Not async: a run started with `claude -p` cancels async hooks when it ends
   Stop: {},

@@ -16,7 +16,7 @@
  * the answer up: such a run counts as not finished.
  */
 import { Database } from "bun:sqlite";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { withHooks } from "../../src/learn/install-hooks";
@@ -128,7 +128,10 @@ if (cmd === "plan") {
   const runs = load(), hide = [round, ...(flag("--hide")?.split(",") ?? [])];
   await pool(runs.filter((r) => r.pass === undefined), Number(flag("--parallel") ?? 4), async (r) => {
     const own = join(round, r.id), settings = join(own, "settings.json"), lessons = join(own, "lessons.sqlite");
-    writeFileSync(settings, JSON.stringify(r.arm === "on" ? withHooks({}, true) : {}));
+    // The hooks run from a copy, so editing Smriti does not change a round under way
+    const src = join(import.meta.dir, "..", "..", "src");
+    if (r.arm === "on") cpSync(src, join(own, "smriti"), { recursive: true });
+    writeFileSync(settings, r.arm === "on" ? JSON.stringify(withHooks({}, true)).replaceAll(src, join(own, "smriti")) : "{}");
     const out = await claude(readFileSync(join(own, "PROMPT.md"), "utf8"), {
       model: r.arm === "big" ? flag("--big") ?? "opus" : flag("--cheap") ?? "haiku", cwd: r.dir, own, hide, job: r.jobDir,
       args: ["--settings", settings, "--tools", TOOLS, "--allowedTools", TOOLS, "--max-budget-usd", flag("--cap") ?? "3"],

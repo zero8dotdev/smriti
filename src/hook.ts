@@ -49,9 +49,11 @@ export function handleHook(db: Database, input: any): string {
     case "PostToolUse": {
       // `make | tail` and `make; echo $?` fail without the tool reporting it
       const r = input.tool_response, out = typeof r === "string" ? r : [r?.stdout, r?.stderr].filter(Boolean).join("\n");
-      const command = String(input.tool_input?.command ?? "");
-      if (!hiddenFailure(command, out)) return "";
-      moment = { kind: "failure", command, error: out };
+      const i = input.tool_input ?? {}, command = String(i.command ?? "");
+      if (hiddenFailure(command, out)) moment = { kind: "failure", command, error: out };
+      if (moment && pickLessons(db, moment, { project, sessionId }).length) break;
+      // Reading or changing a file is when a lesson about it is wanted
+      moment = { kind: "file", text: command || [i.file_path, i.path, i.glob].filter(Boolean).join(" ") };
       break;
     }
     case "Stop":

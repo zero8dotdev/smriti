@@ -338,6 +338,8 @@ export type Moment =
   | { kind: "start" }
   /** The agent was given a task */
   | { kind: "task"; text: string }
+  /** The agent opened, searched or changed files: the path or the command */
+  | { kind: "file"; text: string }
   /** A command or tool just failed */
   | { kind: "failure"; command?: string; error: string };
 
@@ -364,6 +366,9 @@ function overlap(a: Set<string>, b: Set<string>): { shared: number; share: numbe
   return { shared, share: a.size ? shared / a.size : 0 };
 }
 
+/** How much of a lesson's wording a task must share. */
+const TASK_SHARE = 0.1;
+
 /**
  * Pick the proven lessons worth giving at this moment, best first. Returning
  * nothing is the normal answer: an irrelevant lesson costs tokens and can
@@ -374,7 +379,7 @@ export function pickLessons(
   moment: Moment,
   opts: { project?: string | null; sessionId?: string; limit?: number } = {}
 ): LessonRecord[] {
-  const limit = opts.limit ?? (moment.kind === "start" ? 5 : moment.kind === "task" ? 4 : 1);
+  const limit = opts.limit ?? (moment.kind === "start" ? 5 : moment.kind === "task" ? 5 : moment.kind === "file" ? 2 : 1);
   const rows = db.prepare(
     `SELECT l.* FROM smriti_lessons l
      WHERE l.status = 'proven' AND (l.project_id IS NULL OR l.project_id = ?)
@@ -401,6 +406,12 @@ export function pickLessons(
       const o = overlap(keywords(l.errorSignature), words);
       if (same || (o.shared >= 3 && o.share >= 0.6)) scored.push({ l, score: (same ? 2 : o.share) + (l.command === shape ? 0.5 : 0) });
     }
+  } else if (moment.kind === "file") {
+    for (const l of rows) {
+      // The most exact path wins; a lesson about many files is less about this one
+      const hit = Math.max(0, ...l.files.filter((f) => f.length > 3 && moment.text.includes(f)).map((f) => f.split("/").length));
+      if (hit) scored.push({ l, score: hit + 1 / l.files.length });
+    }
   } else {
     // Rare words count for more, so "the parser" does not match every lesson
     const task = keywords(moment.text);
@@ -408,13 +419,15 @@ export function pickLessons(
     const words = new Map(rows.map((l) => [l.id, keywords(`${l.title} ${l.trigger} ${l.files.join(" ")}`)]));
     for (const set of words.values()) for (const w of set) df.set(w, (df.get(w) ?? 0) + 1);
     for (const l of rows) {
-      let score = 0, shared = 0;
+      let score = 0, shared = 0, all = 0;
       for (const w of words.get(l.id)!) {
+        const weight = Math.log(1 + rows.length / df.get(w)!);
+        all += weight;
         if (!task.has(w)) continue;
         shared++;
-        score += Math.log(1 + rows.length / df.get(w)!);
+        score += weight;
       }
-      if (shared >= 2 || l.files.some((f) => moment.text.includes(f))) scored.push({ l, score });
+      if ((shared >= 2 && score / all >= TASK_SHARE) || l.files.some((f) => moment.text.includes(f))) scored.push({ l, score });
     }
   }
   scored.sort((a, b) => b.score - a.score || b.l.helped - a.l.helped);
@@ -455,6 +468,7 @@ export function formatLessons(lessons: LessonRecord[], kind: Moment["kind"]): st
   const head = {
     start: "Learned in earlier sessions on this project:",
     task: "Lessons from earlier sessions that match this task. Check each against the code before relying on it:",
+    file: "Learned in earlier sessions about this part of the project. Check it against the code before relying on it:",
     failure: "This failure was solved here before:",
   }[kind];
   return `${head}\n${lessons.map((l) => `- ${l.title}: ${l.lesson.replace(/\n+/g, " ")} [${l.id}]`).join("\n")}`;
