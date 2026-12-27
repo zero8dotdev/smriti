@@ -5,7 +5,7 @@
  *   round.ts plan   <round dir> <jobs dir> --role history|test --arms off,on [--reps n] [--db lessons.sqlite] [--only repo]
  *   round.ts run    <round dir> [--cheap haiku] [--big opus] [--parallel 4] [--cap 3] [--hide dir,dir]
  *                                         start the agents (`claude -p`), then score them
- *   round.ts learn  <round dir> <lessons.sqlite> [--model opus]   write lessons from the scored runs
+ *   round.ts learn  <round dir> <lessons.sqlite> [--model haiku]  write lessons from the scored runs
  *   round.ts report <round dir>...        finished jobs and cost per arm
  *
  * Arms: `off` is the cheap model alone, `on` the cheap model with Smriti's hooks
@@ -18,7 +18,7 @@
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { withHooks } from "../../src/learn/install-hooks";
 import { initializeLessonTables, listLessons } from "../../src/learn/lessons";
 import { acceptLessons, learnCommands, lessonPrompt, readClaudeTranscript, type Outcome, type Session } from "../../src/learn/mine";
@@ -157,8 +157,8 @@ if (cmd === "plan") {
   });
   report([round]);
 } else if (cmd === "learn") {
-  const db = openDb(resolve(args[2]!));
-  const runs = load().filter((r) => r.pass !== undefined && !existsSync(join(round, r.id, "learned.json")));
+  const db = openDb(resolve(args[2]!)), note = `learned-${basename(args[2]!, ".sqlite")}.json`;
+  const runs = load().filter((r) => r.pass !== undefined && !existsSync(join(round, r.id, note)));
   await pool([...new Set(runs.map((r) => r.repo))], 4, async (repo) => {
     for (const r of runs.filter((x) => x.repo === repo)) {
       const s = readClaudeTranscript(r.transcript!);
@@ -171,15 +171,15 @@ if (cmd === "plan") {
       };
       learnCommands(db, s, repo);
       const known = listLessons(db, { project: repo, limit: 60 });
-      const out = await claude(lessonPrompt(s, outcome, known), { model: flag("--model") ?? "opus", cwd: join(round, r.id), args: ["--tools", ""], minutes: 10 });
-      const note: any = { dollars: out.total_cost_usd, answer: out.result };
+      const out = await claude(lessonPrompt(s, outcome, known), { model: flag("--model") ?? "haiku", cwd: join(round, r.id), args: ["--tools", ""], minutes: 10 });
+      const learned: any = { dollars: out.total_cost_usd, answer: out.result };
       try {
         const a = acceptLessons(db, out.result, s, outcome, { project: repo });
-        note.saved = a.saved.map((l) => l.id);
-        note.rejected = a.rejected;
+        learned.saved = a.saved.map((l) => l.id);
+        learned.rejected = a.rejected;
         console.log(`${r.job}: ${a.saved.length} saved${a.rejected.map((x) => `; not saved: ${x.title.slice(0, 60)} (${x.why})`).join("")}`);
-      } catch (e: any) { note.error = e.message; console.log(`${r.job}: ${e.message}`); }
-      writeFileSync(join(round, r.id, "learned.json"), JSON.stringify(note, null, 1));
+      } catch (e: any) { learned.error = e.message; console.log(`${r.job}: ${e.message}`); }
+      writeFileSync(join(round, r.id, note), JSON.stringify(learned, null, 1));
     }
   });
   console.log(`${listLessons(db, { status: "proven", limit: 1e6 }).length} proven lessons`);
@@ -195,6 +195,6 @@ function report(rounds: string[]) {
     return { arm, model: [...new Set(done.map((r) => r.model))].join(" "), runs: done.length, finished: ok.length, waiting: all.length - done.length,
       dollars: +dollars.toFixed(3), perFinished: ok.length ? +(dollars / ok.length).toFixed(3) : null, peeked: done.filter((r) => r.peeked?.length).length };
   }));
-  const learned = rounds.flatMap((d) => load(d).map((r) => join(d, r.id, "learned.json"))).filter((p) => existsSync(p)).map((p) => JSON.parse(readFileSync(p, "utf8")));
+  const learned = rounds.flatMap((d) => [...new Bun.Glob("*/learned-*.json").scanSync(d)].map((p) => JSON.parse(readFileSync(join(d, p), "utf8"))));
   if (learned.length) console.log(`writing lessons cost $${learned.reduce((n, l) => n + (l.dollars ?? 0), 0).toFixed(3)} for ${learned.length} runs`);
 }

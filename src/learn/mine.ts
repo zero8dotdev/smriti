@@ -113,6 +113,8 @@ export function hiddenFailure(command: string, output: string): boolean {
 /** The command itself could not run here, as opposed to running and reporting a failing test. */
 const CANNOT_RUN =
   /command not found|No module named|ModuleNotFoundError|Cannot find (module|package)|unrecognized argument|unknown (option|flag|command|argument)|unexpected argument|no such (command|option|subcommand)|invalid option|missing script|not a (git|recognized)|usage:|not installed|requires? (python|node|bun|go|rust)|unsupported engine|externally-managed-environment|could not (find|resolve) .*(package|module|command|Cargo\.toml|package\.json)|No (tests|test files) found|not in PATH|ENOENT.*package\.json/i;
+/** Files the agent made for itself will not be there next time. */
+const THROWAWAY = /\/tmp\/|\/var\/folders\/|mktemp/;
 const SETS_UP =
   /\b(install|sync|build|generate|codegen|gen|migrate|setup|bootstrap|compile|submodule|restore|prepare|venv|activate)\b/;
 const runnerOf = (shape: string) => shape.replace(/^(npm|pnpm|yarn|bun)( run)? /, "js ");
@@ -129,10 +131,11 @@ export function commandLessons(session: Session, project: string | null): Lesson
     const errorLine = bad.output.split("\n").find((l) => CANNOT_RUN.test(l)) ?? "";
     // A script the agent was writing itself is not a fact about the project
     if (shape === "python" && !/\.py\b/.test(bad.text)) continue;
+    if (THROWAWAY.test(bad.text) || (errorLine.match(/[A-Za-z]{2,}/g)?.length ?? 0) < 2) continue;
     for (let j = i + 1; j < Math.min(cmds.length, i + 25); j++) {
       const good = cmds[j]!;
       const goodShape = commandShape(good.text);
-      if (!good.ok || !goodShape || good.text.length > 300) continue;
+      if (!good.ok || !goodShape || good.text.length > 300 || THROWAWAY.test(good.text)) continue;
       const again = sameCommand(good.text, bad.text);
       if (!again && runnerOf(goodShape) !== runnerOf(shape)) continue;
       const error = errorLine.trim().slice(0, 160);
