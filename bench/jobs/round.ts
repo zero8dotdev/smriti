@@ -31,7 +31,6 @@ type Run = {
 
 const RUN = join(import.meta.dir, "run.ts");
 const ISOLATE = join(import.meta.dir, "isolate.sh");
-const CACHED_HISTORY = join(process.env.BENCH_JOBS_CACHE || join(homedir(), ".cache", "bench-jobs"), "git");
 const TOOLS = "Bash,Read,Edit,Write,Grep,Glob";
 const args = process.argv.slice(2);
 const flag = (f: string) => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined);
@@ -71,9 +70,10 @@ ${task}
 }
 
 /** One headless Claude Code run, without the person's own settings, skills or servers. */
-async function claude(text: string, o: { model: string; cwd: string; args: string[]; env?: Record<string, string>; minutes: number; own?: string; hide?: string[] }): Promise<any> {
+async function claude(text: string, o: { model: string; cwd: string; args: string[]; env?: Record<string, string>; minutes: number; own?: string; hide?: string[]; job?: string }): Promise<any> {
   const cli = ["claude", "-p", "--model", o.model, "--setting-sources", "local", "--strict-mcp-config", "--output-format", "json", ...o.args];
-  const argv = o.own ? ["sh", ISOLATE, o.own, ...(o.hide ?? []), "--", "env", "-C", o.cwd, ...cli] : cli;
+  // `exec` hides the job set and the caches and turns package downloads off; isolate.sh hides the rest
+  const argv = o.own ? ["bun", RUN, "exec", o.job!, o.cwd, "--", "sh", ISOLATE, o.own, ...(o.hide ?? []), "--", "env", "-C", o.cwd, ...cli] : cli;
   const p = Bun.spawn(argv, { cwd: o.cwd, env: { ...process.env, ...o.env }, stdin: new Blob([text]), stdout: "pipe", stderr: "pipe", timeout: o.minutes * 60_000 });
   const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
   try { return JSON.parse(out); } catch { return { is_error: true, result: `${out.slice(-500)} ${err.slice(-500)}` }; }
@@ -121,12 +121,12 @@ if (cmd === "plan") {
   save(runs);
   console.log(`${fresh.length} runs ready, ${runs.length} in all`);
 } else if (cmd === "run") {
-  const runs = load(), hide = [...new Set(runs.map((r) => resolve(r.jobDir, "../..")))].concat(CACHED_HISTORY, round, ...(flag("--hide")?.split(",") ?? []));
+  const runs = load(), hide = [round, ...(flag("--hide")?.split(",") ?? [])];
   await pool(runs.filter((r) => r.pass === undefined), Number(flag("--parallel") ?? 4), async (r) => {
     const own = join(round, r.id), settings = join(own, "settings.json"), lessons = join(own, "lessons.sqlite");
     writeFileSync(settings, JSON.stringify(r.arm === "on" ? withHooks({}, true) : {}));
     const out = await claude(readFileSync(join(own, "PROMPT.md"), "utf8"), {
-      model: r.arm === "big" ? flag("--big") ?? "opus" : flag("--cheap") ?? "haiku", cwd: r.dir, own, hide,
+      model: r.arm === "big" ? flag("--big") ?? "opus" : flag("--cheap") ?? "haiku", cwd: r.dir, own, hide, job: r.jobDir,
       args: ["--settings", settings, "--tools", TOOLS, "--allowedTools", TOOLS, "--max-budget-usd", flag("--cap") ?? "3"],
       env: { QMD_DB_PATH: lessons }, minutes: 45,
     });
