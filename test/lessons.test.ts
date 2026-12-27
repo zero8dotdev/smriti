@@ -181,3 +181,14 @@ test("sameCommand ignores cd and output plumbing", () => {
   expect(sameCommand("bun test a.ts", "bun test b.ts")).toBe(false);
   expect(sameCommand("cd /x && bun test 2>&1", "bun  test")).toBe(true);
 });
+
+test("a failure hidden by `; echo` or a pipe still brings up the lesson, once", () => {
+  lesson({ project: "app", title: "Build needs a mode", trigger: "build.sh fails with ERROR: build mode missing (E4471)", lesson: "Run it with --mode=zeta." });
+  const dir = join(mkdtempSync(join(tmpdir(), "smriti-hook-")), "app");
+  mkdirSync(join(dir, ".git"), { recursive: true });
+  const call = (command: string, stdout: string) =>
+    handleHook(db, { hook_event_name: "PostToolUse", session_id: "s", cwd: dir, tool_input: { command }, tool_response: { stdout, stderr: "" } });
+  expect(call("bash build.sh; echo exit=$?", "built\nexit=0")).toBe("");
+  expect(call("bash build.sh; echo exit=$?", "ERROR: build mode missing (E4471)\nexit=3")).toContain("--mode=zeta");
+  expect(call("bash build.sh; echo exit=$?", "ERROR: build mode missing (E4471)\nexit=3")).toBe("");
+});

@@ -16,7 +16,7 @@ import { dirname } from "node:path";
 import { QMD_DB_PATH, AUTHOR } from "./config";
 import { projectOf } from "./learn/project";
 import { initializeLessonTables, pickLessons, recordShown, formatLessons, type Moment } from "./learn/lessons";
-import { learnCommands, readClaudeTranscript } from "./learn/mine";
+import { hiddenFailure, learnCommands, readClaudeTranscript } from "./learn/mine";
 
 export function openLessonDb(path = QMD_DB_PATH): Database {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
@@ -46,6 +46,14 @@ export function handleHook(db: Database, input: any): string {
     case "PostToolUseFailure":
       moment = { kind: "failure", command: input.tool_input?.command, error: String(input.error ?? "") };
       break;
+    case "PostToolUse": {
+      // `make | tail` and `make; echo $?` fail without the tool reporting it
+      const r = input.tool_response, out = typeof r === "string" ? r : [r?.stdout, r?.stderr].filter(Boolean).join("\n");
+      const command = String(input.tool_input?.command ?? "");
+      if (!hiddenFailure(command, out)) return "";
+      moment = { kind: "failure", command, error: out };
+      break;
+    }
     case "Stop":
     case "SubagentStop": {
       const path = input.agent_transcript_path || input.transcript_path;

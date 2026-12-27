@@ -235,7 +235,8 @@ function toRecord(r: any): LessonRecord {
   };
 }
 
-const squash = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// Punctuation counts: "rm -rf ./build" and "rm -rf / build" are not the same advice
+const squash = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
 /** Same project and same advice give the same id on every machine. */
 export function lessonId(project: string | null, trigger: string, lesson: string): string {
@@ -389,7 +390,13 @@ export function pickLessons(
     const words = keywords(sig ?? "");
     const shape = moment.command ? commandShape(moment.command) : null;
     for (const l of rows) {
-      if (!l.errorSignature || !sig) continue;
+      if (!sig) continue;
+      if (!l.errorSignature) {
+        // A lesson written by a person or a model may quote the error in its trigger
+        const o = overlap(words, keywords(l.trigger));
+        if (o.shared >= 3 && o.share >= 0.8) scored.push({ l, score: o.share });
+        continue;
+      }
       const same = l.errorSignature === sig;
       const o = overlap(keywords(l.errorSignature), words);
       if (same || (o.shared >= 3 && o.share >= 0.6)) scored.push({ l, score: (same ? 2 : o.share) + (l.command === shape ? 0.5 : 0) });

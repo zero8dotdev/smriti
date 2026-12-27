@@ -101,9 +101,9 @@ export function readStoredSession(db: Database, sessionId: string): Session {
 }
 
 /** "pytest | tail" exits 0 even when the tests failed. */
-function hiddenFailure(command: string, output: string): boolean {
+export function hiddenFailure(command: string, output: string): boolean {
   if (!/\||;\s*(echo|true)|\|\|/.test(command) || !commandShape(command)) return false;
-  return /^(E\s{2,}|FAILED |Traceback \(most recent|error(\[\w+\])?: |fatal: |npm (ERR!|error))|\b[1-9]\d* (failed|failing)\b|: command not found|No module named|unrecognized arguments/m.test(output);
+  return /^(E\s{2,}|FAILED |Traceback \(most recent|(error|Error|ERROR)(\[\w+\])?: |fatal: |npm (ERR!|error)|exit(ed)?( code| status)?[ =:]+[1-9])|\b[1-9]\d* (failed|failing)\b|: command not found|No module named|unrecognized arguments/m.test(output);
 }
 
 // =============================================================================

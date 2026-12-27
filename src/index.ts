@@ -229,6 +229,7 @@ Commands:
   sync                         Import team knowledge from .smriti/
   learn [session]              Learn lessons from a session (smriti learn --help)
   lessons [for "<task>"]       List lessons, or show what an agent would be given
+  team <command>               Share lessons through your team's server (smriti team help)
   hooks install                Give lessons to Claude Code at the right moment
   team                         View team contributions
   list [filters]               List sessions
@@ -1008,6 +1009,11 @@ async function main() {
       // TEAM
       // =====================================================================
       case "team": {
+        if (args[1] && (args[1] === "--help" || !args[1].startsWith("--"))) {
+          const { runTeamCommand } = await import("./team-server/cli");
+          await runTeamCommand(args.slice(1), db);
+          break;
+        }
         const contributions = listTeamContributions(db);
         console.log(formatTeamContributions(contributions));
         break;

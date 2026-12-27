@@ -6,13 +6,15 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, resolve } from "node:path";
 
 const HOOK = resolve(import.meta.dir, "..", "hook.ts");
-const EVENTS: Record<string, { matcher?: string; async?: boolean }> = {
+const EVENTS: Record<string, { matcher?: string }> = {
   SessionStart: {},
   SubagentStart: {},
   UserPromptSubmit: {},
+  PostToolUse: { matcher: "Bash" },
   PostToolUseFailure: { matcher: "Bash" },
-  Stop: { async: true },
-  SubagentStop: { async: true },
+  // Not async: a run started with `claude -p` cancels async hooks when it ends
+  Stop: {},
+  SubagentStop: {},
 };
 
 const isOurs = (h: any) => /smriti.*hook\.ts/.test([h?.command, ...(h?.args ?? [])].join(" ")) || h?.args?.includes(HOOK);
@@ -30,7 +32,7 @@ export function withHooks(settings: any, install: boolean, bun = process.execPat
     for (const [event, o] of Object.entries(EVENTS)) {
       (hooks[event] ??= []).push({
         ...(o.matcher ? { matcher: o.matcher } : {}),
-        hooks: [{ type: "command", command: bun, args: [HOOK], timeout: 10, ...(o.async ? { async: true } : {}) }],
+        hooks: [{ type: "command", command: bun, args: [HOOK], timeout: 10 }],
       });
     }
   }
