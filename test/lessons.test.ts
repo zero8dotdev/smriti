@@ -204,3 +204,25 @@ test("a lesson about a file comes up when the file is opened, also through the s
   expect(call("a", "Edit", { file_path: `${dir}/src/billing/rates.ts` })).toBe("");
   expect(call("b", "Bash", { command: "sed -n 1,40p src/tax/gst.ts" })).toContain("paise");
 });
+
+test("the review sends an agent back once after a long task that changed files", () => {
+  lesson({ project: "app", title: "Rates", trigger: "x", lesson: "Rates are in paise.", files: ["src/rates.ts"] });
+  const root = mkdtempSync(join(tmpdir(), "smriti-review-")), dir = join(root, "app"), log = join(root, "s.jsonl");
+  mkdirSync(join(dir, "src"), { recursive: true });
+  Bun.spawnSync(["git", "init", "-q", dir]);
+  const write = (task: string) => writeFileSync(log, [
+    { type: "user", sessionId: "s", message: { content: task } },
+    { type: "assistant", sessionId: "s", message: { content: [{ type: "tool_use", id: "1", name: "Write", input: { file_path: `${dir}/src/rates.ts`, content: "x" } }] } },
+  ].map((x) => JSON.stringify(x)).join("\n"));
+  const stop = (more: any = {}, review = true) =>
+    handleHook(db, { hook_event_name: "Stop", session_id: "s", cwd: dir, transcript_path: log, ...more }, review);
+  write("Rates must be positive. ".repeat(20));
+  expect(stop()).toBe(""); // nothing changed in the working tree
+  writeFileSync(join(dir, "src/rates.ts"), "x");
+  expect(stop()).toContain("Rates must be positive.");
+  expect(stop()).toContain("paise");
+  expect(stop({ stop_hook_active: true })).toBe("");
+  expect(stop({}, false)).toBe("");
+  write("Fix the typo.");
+  expect(stop()).toBe("");
+});

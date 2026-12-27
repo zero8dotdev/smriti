@@ -31,7 +31,9 @@ Lessons
   smriti lessons add --title .. --when .. --lesson .. [--always]
 
 Hooks for Claude Code
-  smriti hooks install | uninstall [--project]
+  smriti hooks install | uninstall [--project] [--review]
+      --review   Send the agent back once, before it ends a longer task, to
+                 compare its change with the task. Costs one more round.
 
 Written lessons use the command in SMRITI_LEARN_CMD (prompt on stdin, answer on
 stdout; for example "claude -p"), or Ollama when QMD_MEMORY_MODEL is set.`;
@@ -45,7 +47,7 @@ export async function runLearnCommand(args: string[], db: Database): Promise<voi
 
   if (cmd === "hooks") {
     if (sub !== "install" && sub !== "uninstall") return console.log(USAGE);
-    const { path, backup } = writeHooks(has("--project") ? ".claude/settings.json" : userSettings(), sub === "install");
+    const { path, backup } = writeHooks(has("--project") ? ".claude/settings.json" : userSettings(), sub === "install", has("--review"));
     console.log(`${sub === "install" ? "Added Smriti's hooks to" : "Removed Smriti's hooks from"} ${path}${backup ? ` (previous version: ${backup})` : ""}`);
     return;
   }

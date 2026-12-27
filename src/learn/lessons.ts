@@ -367,7 +367,7 @@ function overlap(a: Set<string>, b: Set<string>): { shared: number; share: numbe
 }
 
 /** How much of a lesson's wording a task must share. */
-const TASK_SHARE = 0.1;
+const TASK_SHARE = 0.25;
 
 /**
  * Pick the proven lessons worth giving at this moment, best first. Returning
@@ -379,7 +379,7 @@ export function pickLessons(
   moment: Moment,
   opts: { project?: string | null; sessionId?: string; limit?: number } = {}
 ): LessonRecord[] {
-  const limit = opts.limit ?? (moment.kind === "start" ? 5 : moment.kind === "task" ? 5 : moment.kind === "file" ? 2 : 1);
+  const limit = opts.limit ?? (moment.kind === "start" ? 5 : moment.kind === "task" ? 3 : 1);
   const rows = db.prepare(
     `SELECT l.* FROM smriti_lessons l
      WHERE l.status = 'proven' AND (l.project_id IS NULL OR l.project_id = ?)
@@ -409,7 +409,8 @@ export function pickLessons(
   } else if (moment.kind === "file") {
     for (const l of rows) {
       // The most exact path wins; a lesson about many files is less about this one
-      const hit = Math.max(0, ...l.files.filter((f) => f.length > 3 && moment.text.includes(f)).map((f) => f.split("/").length));
+      // and one about a top folder is about everything, so it is left to the task
+      const hit = Math.max(0, ...l.files.filter((f) => /.\/./.test(f) && moment.text.includes(f)).map((f) => f.split("/").length));
       if (hit) scored.push({ l, score: hit + 1 / l.files.length });
     }
   } else {

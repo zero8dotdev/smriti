@@ -20,7 +20,7 @@ const EVENTS: Record<string, { matcher?: string }> = {
 const isOurs = (h: any) => /smriti.*hook\.ts/.test([h?.command, ...(h?.args ?? [])].join(" ")) || h?.args?.includes(HOOK);
 
 /** Returns the settings with our hooks added (or removed), leaving all others alone. */
-export function withHooks(settings: any, install: boolean, bun = process.execPath): any {
+export function withHooks(settings: any, install: boolean, review = false, bun = process.execPath): any {
   const hooks: Record<string, any[]> = { ...(settings.hooks ?? {}) };
   for (const event of Object.keys(hooks)) {
     hooks[event] = hooks[event]!
@@ -32,7 +32,7 @@ export function withHooks(settings: any, install: boolean, bun = process.execPat
     for (const [event, o] of Object.entries(EVENTS)) {
       (hooks[event] ??= []).push({
         ...(o.matcher ? { matcher: o.matcher } : {}),
-        hooks: [{ type: "command", command: bun, args: [HOOK], timeout: 10 }],
+        hooks: [{ type: "command", command: bun, args: review && event === "Stop" ? [HOOK, "--review"] : [HOOK], timeout: 10 }],
       });
     }
   }
@@ -40,7 +40,7 @@ export function withHooks(settings: any, install: boolean, bun = process.execPat
   return Object.keys(hooks).length ? { ...rest, hooks } : rest;
 }
 
-export function writeHooks(settingsPath: string, install: boolean): { path: string; backup: string | null } {
+export function writeHooks(settingsPath: string, install: boolean, review = false): { path: string; backup: string | null } {
   let settings: any = {};
   let backup: string | null = null;
   if (existsSync(settingsPath)) {
@@ -49,7 +49,7 @@ export function writeHooks(settingsPath: string, install: boolean): { path: stri
     backup = settingsPath + ".before-smriti";
     copyFileSync(settingsPath, backup);
   } else mkdirSync(dirname(settingsPath), { recursive: true });
-  writeFileSync(settingsPath, JSON.stringify(withHooks(settings, install), null, 2) + "\n");
+  writeFileSync(settingsPath, JSON.stringify(withHooks(settings, install, review), null, 2) + "\n");
   return { path: settingsPath, backup };
 }
 

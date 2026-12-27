@@ -16,6 +16,7 @@ import { dirname } from "node:path";
 import { QMD_DB_PATH, AUTHOR } from "./config";
 import { projectOf } from "./learn/project";
 import { initializeLessonTables, pickLessons, recordShown, formatLessons, type Moment } from "./learn/lessons";
+import { reviewText } from "./learn/review";
 import { hiddenFailure, learnCommands, readClaudeTranscript } from "./learn/mine";
 
 export function openLessonDb(path = QMD_DB_PATH): Database {
@@ -26,8 +27,11 @@ export function openLessonDb(path = QMD_DB_PATH): Database {
   return db;
 }
 
+/** More than this in one session and the agent reads lessons instead of code. */
+const MAX_FILE_LESSONS = 4;
+
 /** Answer one hook call. Returns the text for the agent, or "" for nothing. */
-export function handleHook(db: Database, input: any): string {
+export function handleHook(db: Database, input: any, review = false): string {
   const project = projectOf(input.cwd || process.cwd());
   // A subagent has its own context, so it needs its own copy of a lesson
   const sessionId = String(input.agent_id || input.session_id || "");
@@ -53,14 +57,19 @@ export function handleHook(db: Database, input: any): string {
       if (hiddenFailure(command, out)) moment = { kind: "failure", command, error: out };
       if (moment && pickLessons(db, moment, { project, sessionId }).length) break;
       // Reading or changing a file is when a lesson about it is wanted
+      const given = db.prepare(`SELECT COUNT(*) AS n FROM smriti_lesson_uses WHERE session_id = ? AND moment = 'file'`).get(sessionId) as { n: number };
+      if (given.n >= MAX_FILE_LESSONS) return "";
       moment = { kind: "file", text: command || [i.file_path, i.path, i.glob].filter(Boolean).join(" ") };
       break;
     }
     case "Stop":
     case "SubagentStop": {
       const path = input.agent_transcript_path || input.transcript_path;
-      if (path && existsSync(path)) learnCommands(db, readClaudeTranscript(path), project, AUTHOR);
-      return "";
+      if (!path || !existsSync(path)) return "";
+      const session = readClaudeTranscript(path);
+      learnCommands(db, session, project, AUTHOR);
+      // stop_hook_active: the agent is already back from a review
+      return review && input.hook_event_name === "Stop" && !input.stop_hook_active ? reviewText(db, session, input.cwd, project) : "";
     }
   }
   if (!moment) return "";
@@ -72,8 +81,9 @@ export function handleHook(db: Database, input: any): string {
 if (import.meta.main) {
   try {
     const input = JSON.parse(await Bun.stdin.text());
-    const text = handleHook(openLessonDb(), input);
-    if (text)
+    const text = handleHook(openLessonDb(), input, process.argv.includes("--review"));
+    if (text && input.hook_event_name === "Stop") console.log(JSON.stringify({ decision: "block", reason: text }));
+    else if (text)
       console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: input.hook_event_name, additionalContext: text } }));
   } catch (err) {
     if (process.env.SMRITI_DEBUG) console.error(err);

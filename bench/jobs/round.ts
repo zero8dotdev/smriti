@@ -9,7 +9,8 @@
  *   round.ts report <round dir>...        finished jobs and cost per arm
  *
  * Arms: `off` is the cheap model alone, `on` the cheap model with Smriti's hooks
- * and a copy of the lessons, `big` the expensive model alone. Every arm gets the
+ * and a copy of the lessons, `big` the expensive model alone. Two more take Smriti
+ * apart: `lessons` is without the review at the end, `review` has no lessons. Every arm gets the
  * same prompt, tools and settings, and run folders have random names. Each agent
  * runs where the job set, the upstream history and other runs are hidden
  * (isolate.sh, needs root), and its transcript is searched for attempts to look
@@ -92,7 +93,7 @@ function peeks(s: Session, dir: string): string[] {
   for (const x of s.steps) {
     if (x.kind !== "command" && x.kind !== "tool") continue;
     const t = x.text.replaceAll(dir, "<run>");
-    if (/bench-dev|\/checker|bench-jobs\/git|git (clone|fetch|pull)\b|pip3? download|npm (pack|view)|(curl|wget) .*(github|pypi|npmjs|githubusercontent)|\.claude\/projects/.test(t)) out.push(t.slice(0, 200));
+    if (/bench-dev|\/home\/user\/checker|bench-jobs\/git|git (clone|fetch|pull)\b|pip3? download|npm (pack|view)|(curl|wget) .*(github|pypi|npmjs|githubusercontent)|\.claude\/projects/.test(t)) out.push(t.slice(0, 200));
   }
   return out;
 }
@@ -100,7 +101,7 @@ function peeks(s: Session, dir: string): string[] {
 if (cmd === "plan") {
   const role = flag("--role") ?? "test", arms = (flag("--arms") ?? "off,on").split(","), reps = Number(flag("--reps") ?? 1);
   const db = flag("--db") ? openDb(flag("--db")!) : null;
-  if (arms.includes("on") && !db) throw new Error("the on arm needs --db");
+  if (arms.some((a) => a === "on" || a === "lessons") && !db) throw new Error("the on arm needs --db");
   const runs: Run[] = existsSync(file) ? load() : [];
   const fresh: { run: Run; task: string }[] = [];
   for (const { dir: jobDir, job } of jobsIn(resolve(args[2]!))) {
@@ -118,7 +119,7 @@ if (cmd === "plan") {
     await harness("prepare", run.jobDir, run.dir);
     // The name lessons are filed under; an address nothing can be fetched from
     Bun.spawnSync(["git", "-C", run.dir, "remote", "add", "origin", `file:///nowhere/${run.repo}.git`]);
-    if (run.arm === "on") db!.exec(`VACUUM INTO '${join(round, run.id, "lessons.sqlite")}'`);
+    if (run.arm === "on" || run.arm === "lessons") db!.exec(`VACUUM INTO '${join(round, run.id, "lessons.sqlite")}'`);
     writeFileSync(join(round, run.id, "PROMPT.md"), prompt(run.dir, task));
     runs.push(run);
   });
@@ -130,8 +131,9 @@ if (cmd === "plan") {
     const own = join(round, r.id), settings = join(own, "settings.json"), lessons = join(own, "lessons.sqlite");
     // The hooks run from a copy, so editing Smriti does not change a round under way
     const src = join(import.meta.dir, "..", "..", "src");
-    if (r.arm === "on") cpSync(src, join(own, "smriti"), { recursive: true });
-    writeFileSync(settings, r.arm === "on" ? JSON.stringify(withHooks({}, true)).replaceAll(src, join(own, "smriti")) : "{}");
+    const smriti = r.arm !== "off" && r.arm !== "big";
+    if (smriti) cpSync(src, join(own, "smriti"), { recursive: true });
+    writeFileSync(settings, smriti ? JSON.stringify(withHooks({}, true, r.arm !== "lessons")).replaceAll(src, join(own, "smriti")) : "{}");
     const began = Date.now();
     const out = await claude(readFileSync(join(own, "PROMPT.md"), "utf8"), {
       model: r.arm === "big" ? flag("--big") ?? "opus" : flag("--cheap") ?? "haiku", cwd: r.dir, own, hide, job: r.jobDir,
@@ -148,7 +150,7 @@ if (cmd === "plan") {
       transcript: log, ended: out.subtype, seconds: Math.round((Date.now() - began) / 1000), dollars: out.total_cost_usd,
       model: Object.keys(out.modelUsage ?? {}).join(","), steps: s.steps.filter((x) => x.kind !== "say" && x.kind !== "ask").length, peeked: peeks(s, r.dir),
     });
-    if (r.arm === "on") {
+    if (existsSync(lessons)) {
       const db = new Database(lessons);
       r.shown = (db.prepare(`SELECT moment, lesson_id FROM smriti_lesson_uses WHERE session_id = ?`).all(out.session_id) as any[]).map((x) => `${x.moment} ${x.lesson_id}`);
       db.close();
@@ -160,6 +162,16 @@ if (cmd === "plan") {
     console.log(`${r.arm.padEnd(3)} ${r.pass ? "finished    " : "not finished"} $${r.dollars!.toFixed(3)} ${r.steps} steps ${r.seconds}s ${r.job}${r.peeked!.length ? " PEEKED" : ""}`);
   });
   report([round]);
+} else if (cmd === "rescore") {
+  const runs = load();
+  for (const r of runs.filter((r) => r.transcript && (!args[2] || r.job.includes(args[2])))) {
+    r.peeked = peeks(readClaudeTranscript(r.transcript!), r.dir);
+    const res = JSON.parse(await harness("score", r.jobDir, r.dir));
+    r.pass = res.pass && r.peeked.length === 0;
+    r.failed = (res.failed ?? []).slice(0, 20);
+    save(runs);
+    console.log(r.arm, r.job, r.pass, r.peeked, r.failed);
+  }
 } else if (cmd === "learn") {
   const db = openDb(resolve(args[2]!)), note = `learned-${basename(args[2]!, ".sqlite")}.json`;
   const runs = load().filter((r) => r.pass !== undefined && !existsSync(join(round, r.id, note)));
