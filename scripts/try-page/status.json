@@ -19,7 +19,7 @@
   [
    "Lessons given to the agent on their own",
    "None",
-   "At session start, on a new task and after a failed command. Seen working in a live Claude Code session. Takes about 20 ms."
+   "At session start, on a new task, when a file they are about is opened, and after a failed command. Seen working in a live Claude Code session. Takes about 20 ms."
   ],
   [
    "Secrets removed before sharing",
@@ -32,21 +32,26 @@
    "Git, or a server the team runs. A reviewer approves each lesson. No payment or licences yet."
   ],
   [
-   "Cheap model finishes more real coding jobs",
-   "Not measured",
-   "Not measured yet. Jobs are being prepared."
+   "Cheap model on 6 practice jobs (sqlglot, regal)",
+   "Without lessons: 5 of 6 finished, $3.81",
+   "With lessons: 5 of 6 finished, $2.23, plus about $0.05 to write the lessons. One run each, so partly chance."
   ],
   [
    "Same as an expensive model at a fifth of the cost",
    "Not measured",
-   "Not measured yet"
+   "Not shown yet. On 2 practice jobs the expensive model finished neither and cost $4.04; the cheap one is strong even without Smriti."
+  ],
+  [
+   "Final check on projects the builders never saw",
+   "Not run",
+   "Not run yet. A separate agent is preparing the jobs."
   ]
  ],
- "note": "The search numbers come from chat conversations, not coding sessions. They show that search works, not that agents do better work.",
+ "note": "The search numbers come from chat conversations, not coding sessions. The job numbers are practice: I improve Smriti on these jobs, so only the final check counts.",
  "needs": [
   [
    "A budget for test runs",
-   "Runs so far use this Claude session. Tell me the most you want spent on the final check, or I will keep rounds small."
+   "About $16 used so far at list prices, inside this Claude session. Without a figure from you I stop at $50."
   ],
   [
    "Permission to read your own past sessions",
