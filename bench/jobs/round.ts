@@ -2,7 +2,7 @@
 /**
  * One round of the benchmark: the same jobs in several arms, scored together.
  *
- *   round.ts plan   <round dir> <jobs dir> --role history|test --arms off,on [--reps n] [--db lessons.sqlite] [--only repo]
+ *   round.ts plan   <round dir> <jobs dir> --role history|test|any --arms off,on [--reps n] [--db lessons.sqlite] [--only repo]
  *   round.ts run    <round dir> [--cheap haiku] [--big opus] [--parallel 4] [--cap 3] [--hide dir,dir]
  *                                         start the agents (`claude -p`), then score them
  *   round.ts learn  <round dir> <lessons.sqlite> [--model haiku]  write lessons from the scored runs
@@ -106,7 +106,7 @@ if (cmd === "plan") {
   const fresh: { run: Run; task: string }[] = [];
   for (const { dir: jobDir, job } of jobsIn(resolve(args[2]!))) {
     const repo = slug(job.repo);
-    if (!job.failToPass?.length || job.role !== role || (flag("--only") && !flag("--only")!.split(",").some((o) => job.id.includes(o)))) continue;
+    if (!job.failToPass?.length || (role !== "any" && job.role !== role) || (flag("--only") && !flag("--only")!.split(",").some((o) => job.id.includes(o)))) continue;
     for (const arm of arms) for (let rep = 1; rep <= reps; rep++) {
       if (runs.some((r) => r.job === job.id && r.arm === arm && r.rep === rep)) continue;
       const id = crypto.randomUUID().slice(0, 8);
