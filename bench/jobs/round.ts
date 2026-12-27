@@ -132,6 +132,7 @@ if (cmd === "plan") {
     const src = join(import.meta.dir, "..", "..", "src");
     if (r.arm === "on") cpSync(src, join(own, "smriti"), { recursive: true });
     writeFileSync(settings, r.arm === "on" ? JSON.stringify(withHooks({}, true)).replaceAll(src, join(own, "smriti")) : "{}");
+    const began = Date.now();
     const out = await claude(readFileSync(join(own, "PROMPT.md"), "utf8"), {
       model: r.arm === "big" ? flag("--big") ?? "opus" : flag("--cheap") ?? "haiku", cwd: r.dir, own, hide, job: r.jobDir,
       args: ["--settings", settings, "--tools", TOOLS, "--allowedTools", TOOLS, "--max-budget-usd", flag("--cap") ?? "3"],
@@ -144,7 +145,7 @@ if (cmd === "plan") {
     }
     const log = transcriptOf(out.session_id), s = readClaudeTranscript(log);
     Object.assign(r, {
-      transcript: log, ended: out.subtype, seconds: Math.round(out.duration_ms / 1000), dollars: out.total_cost_usd,
+      transcript: log, ended: out.subtype, seconds: Math.round((Date.now() - began) / 1000), dollars: out.total_cost_usd,
       model: Object.keys(out.modelUsage ?? {}).join(","), steps: s.steps.filter((x) => x.kind !== "say" && x.kind !== "ask").length, peeked: peeks(s, r.dir),
     });
     if (r.arm === "on") {
