@@ -106,7 +106,7 @@ if (cmd === "plan") {
   const fresh: { run: Run; task: string }[] = [];
   for (const { dir: jobDir, job } of jobsIn(resolve(args[2]!))) {
     const repo = slug(job.repo);
-    if (!job.failToPass?.length || job.role !== role || (flag("--only") && !repo.includes(flag("--only")!))) continue;
+    if (!job.failToPass?.length || job.role !== role || (flag("--only") && !flag("--only")!.split(",").some((o) => job.id.includes(o)))) continue;
     for (const arm of arms) for (let rep = 1; rep <= reps; rep++) {
       if (runs.some((r) => r.job === job.id && r.arm === arm && r.rep === rep)) continue;
       const id = crypto.randomUUID().slice(0, 8);
