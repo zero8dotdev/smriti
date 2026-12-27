@@ -5,6 +5,7 @@
 import type { Database } from "bun:sqlite";
 import { join } from "path";
 import { ALL_CATEGORY_IDS } from "../categorize/schema";
+import { redact } from "../redact";
 
 // =============================================================================
 // Types
@@ -180,6 +181,14 @@ export function mergeEntities(db: Database, entities: CustomEntityDef[]): number
   return created;
 }
 
+/**
+ * An entity's id is a slug of its label, so a secret in the label is in the id
+ * too, in a form redact() can no longer recognise. Such entities stay local.
+ */
+export function isShareableEntity(e: { label: string; aliases: string[] }): boolean {
+  return [e.label, ...e.aliases].every((s) => redact(s).found.length === 0);
+}
+
 /** Query smriti_entities and return as config defs for export to .smriti/config.json. */
 export function exportEntities(db: Database): CustomEntityDef[] {
   const rows = db
@@ -190,6 +199,6 @@ export function exportEntities(db: Database): CustomEntityDef[] {
     id: r.id,
     label: r.label,
     entity_type: r.entity_type,
-    aliases: JSON.parse(r.aliases),
-  }));
+    aliases: JSON.parse(r.aliases) as string[],
+  })).filter(isShareableEntity);
 }

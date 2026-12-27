@@ -9,6 +9,7 @@ import { join } from "path";
 import type { KnowledgeUnit, DocumentationOptions, DocumentGenerationResult } from "./types";
 import { callOllama } from "./ollama";
 import { slugify } from "./utils";
+import { redact } from "../redact";
 
 // =============================================================================
 // Template Loading
@@ -98,6 +99,17 @@ export async function generateDocument(
   suggestedTitle: string,
   options: DocumentationOptions = {}
 ): Promise<DocumentGenerationResult> {
+  // Neither the model, the file name nor the document may see a secret
+  const clean = (s: string) => redact(s).text;
+  unit = {
+    ...unit,
+    topic: clean(unit.topic),
+    entities: unit.entities.map(clean),
+    files: unit.files.map(clean),
+    plainText: clean(unit.plainText),
+  };
+  suggestedTitle = suggestedTitle && clean(suggestedTitle);
+
   // Load appropriate template
   const template = await loadTemplateForCategory(
     unit.category,
@@ -129,7 +141,7 @@ export async function generateDocument(
     unitId: unit.id,
     category: unit.category,
     title: suggestedTitle || unit.topic,
-    markdown: synthesis,
+    markdown: clean(synthesis),
     frontmatter: {
       id: unit.id,
       category: unit.category,

@@ -28,6 +28,7 @@ import { segmentSession } from "./segment";
 import { generateDocumentsSequential, generateFrontmatter } from "./document";
 import { slugify, datePrefix } from "./utils";
 import type { RawMessage } from "./formatter";
+import { createRedactor, type Found } from "../redact";
 
 // =============================================================================
 // Types
@@ -50,7 +51,19 @@ export type ShareResult = {
   filesSkipped: number;
   outputDir: string;
   errors: string[];
+  /** Secrets and personal details taken out before writing, per kind. */
+  removed: Found;
 };
+
+type Redactor = ReturnType<typeof createRedactor>;
+
+/**
+ * The author line is deliberate attribution, but it travels with the files:
+ * drop the domain of an email address and keep the name.
+ */
+export function sharedAuthor(author: string, redactor: Redactor): string {
+  return redactor.text(author.replace(/(?<=.)@.*$/, ""));
+}
 
 // =============================================================================
 // Shared Helpers
@@ -164,7 +177,8 @@ export function getSessionMessages(
 async function writeManifest(
   outputDir: string,
   newEntries: Array<{ id: string; category: string; file: string; shared_at: string }>,
-  db?: Database
+  db: Database | undefined,
+  redactor: Redactor
 ): Promise<void> {
   const indexPath = join(outputDir, "index.json");
   let existingManifest: any[] = [];
@@ -175,7 +189,7 @@ async function writeManifest(
     // No existing manifest
   }
 
-  const fullManifest = [...existingManifest, ...newEntries];
+  const fullManifest = redactor.deep([...existingManifest, ...newEntries]);
   await Bun.write(indexPath, JSON.stringify(fullManifest, null, 2));
 
   // Write config — always update with latest custom categories + canonical entities
@@ -190,7 +204,7 @@ async function writeManifest(
     ...(customCategories.length > 0 ? { categories: customCategories } : {}),
     ...(entities.length > 0 ? { entities } : {}),
   };
-  await writeConfig(outputDir, config);
+  await writeConfig(outputDir, redactor.deep(config));
 
   // Generate CLAUDE.md
   await generateClaudeMd(outputDir, fullManifest);
@@ -210,7 +224,8 @@ async function shareSegmentedKnowledge(
   db: Database,
   options: ShareOptions = {}
 ): Promise<ShareResult> {
-  const author = options.author || AUTHOR;
+  const redactor = createRedactor();
+  const author = sharedAuthor(options.author || AUTHOR, redactor);
   const minRelevance = options.minRelevance ?? 6;
 
   const outputDir = resolveOutputDir(db, options);
@@ -219,6 +234,7 @@ async function shareSegmentedKnowledge(
     filesSkipped: 0,
     outputDir,
     errors: [],
+    removed: [],
   };
 
   // Ensure directory structure
@@ -239,9 +255,10 @@ async function shareSegmentedKnowledge(
       if (messages.length === 0) continue;
 
       // Skip noise-only sessions
+      // Redact here so that neither the model nor anything derived sees a secret
       const rawMessages: RawMessage[] = messages.map((m) => ({
         role: m.role,
-        content: m.content,
+        content: redactor.text(m.content),
       }));
 
       if (!isSessionWorthSharing(rawMessages)) {
@@ -291,7 +308,7 @@ async function shareSegmentedKnowledge(
             session.project_id || undefined
           );
 
-          const content = fm + "\n\n" + doc.markdown;
+          const content = redactor.text(fm + "\n\n" + doc.markdown);
 
           // Check unit-level dedup via content hash only
           const unitHash = await hashContent(
@@ -350,7 +367,8 @@ async function shareSegmentedKnowledge(
     }
   }
 
-  await writeManifest(outputDir, manifest, db);
+  await writeManifest(outputDir, manifest, db, redactor);
+  result.removed = redactor.found();
   return result;
 }
 
@@ -372,13 +390,15 @@ export async function shareKnowledge(
   }
 
   // Otherwise use legacy single-stage pipeline
-  const author = options.author || AUTHOR;
+  const redactor = createRedactor();
+  const author = sharedAuthor(options.author || AUTHOR, redactor);
   const outputDir = resolveOutputDir(db, options);
   const result: ShareResult = {
     filesCreated: 0,
     filesSkipped: 0,
     outputDir,
     errors: [],
+    removed: [],
   };
 
   // Ensure directory structure
@@ -431,10 +451,14 @@ export async function shareKnowledge(
       mkdirSync(categoryDir, { recursive: true });
 
       // Skip noise-only sessions
+      // Redact first: titles, file names and the model's input all derive from this,
+      // and shortening a title could otherwise leave half a secret behind.
       const rawMessages = messages.map((m) => ({
         role: m.role,
-        content: m.content,
+        content: redactor.text(m.content),
       }));
+      const sessionTitle = session.title ? redactor.text(session.title) : session.title;
+      const summary = session.summary ? redactor.text(session.summary) : session.summary;
 
       if (!isSessionWorthSharing(rawMessages)) {
         result.filesSkipped++;
@@ -454,22 +478,23 @@ export async function shareKnowledge(
         if (synthesis && hasSubstantiveSynthesis(synthesis)) {
           // Use LLM-synthesized knowledge article
           cleanTitle = deriveTitleFromSynthesis(synthesis) ||
-            deriveTitle(session.title, mergeConsecutive(filterMessages(rawMessages)));
+            deriveTitle(sessionTitle, mergeConsecutive(filterMessages(rawMessages)));
           body = formatSynthesisAsDocument(cleanTitle, synthesis);
         } else {
           // LLM unavailable or insufficient — fall back to cleaned conversation
-          const fallback = formatSessionAsFallback(session.title, session.summary, rawMessages);
+          const fallback = formatSessionAsFallback(sessionTitle, summary, rawMessages);
           cleanTitle = fallback.title;
           body = fallback.body;
         }
       } else {
-        const fallback = formatSessionAsFallback(session.title, session.summary, rawMessages);
+        const fallback = formatSessionAsFallback(sessionTitle, summary, rawMessages);
         cleanTitle = fallback.title;
         body = fallback.body;
       }
 
       // Generate filename using clean title
       const date = datePrefix(session.created_at);
+      cleanTitle = redactor.text(cleanTitle);
       const slug = slugify(cleanTitle || session.id);
       const filename = `${date}_${slug}.md`;
       const filePath = join(categoryDir, filename);
@@ -485,7 +510,8 @@ export async function shareKnowledge(
         tags: categories.map((c) => c.category_id),
       });
 
-      const content = meta + "\n\n" + body;
+      // Second pass: a model or the clean-up step may have joined pieces into a secret
+      const content = redactor.text(meta + "\n\n" + body);
 
       await Bun.write(filePath, content);
 
@@ -516,7 +542,8 @@ export async function shareKnowledge(
     }
   }
 
-  await writeManifest(outputDir, manifest, db);
+  await writeManifest(outputDir, manifest, db, redactor);
+  result.removed = redactor.found();
   return result;
 }
 

@@ -246,16 +246,28 @@ export function formatTeamContributions(
 // Share Result Formatting
 // =============================================================================
 
+type Removed = { kind: string; count: number }[];
+
+/** "Secrets and personal details removed: 3 (2 aws key, 1 email)"; nothing when none were. */
+function formatRemoved(removed: Removed | undefined): string[] {
+  if (!removed?.length) return [];
+  const total = removed.reduce((n, r) => n + r.count, 0);
+  const kinds = [...removed].sort((a, b) => b.count - a.count).map((r) => `${r.count} ${r.kind}`);
+  return [`Secrets and personal details removed: ${total} (${kinds.join(", ")})`];
+}
+
 export function formatShareResult(result: {
   filesCreated: number;
   filesSkipped: number;
   outputDir: string;
   errors: string[];
+  removed?: Removed;
 }): string {
   const lines = [
     `Output: ${result.outputDir}`,
     `Files created: ${result.filesCreated}`,
     `Files skipped: ${result.filesSkipped}`,
+    ...formatRemoved(result.removed),
   ];
 
   if (result.errors.length > 0) {
@@ -280,6 +292,7 @@ export function formatConsolidateResult(result: {
   unitsPruned?: number;
   unitsArchived?: number;
   pruneCandidates?: Array<{ id: string; topic: string; tier: string; action: string; reason: string }>;
+  removed?: Removed;
   errors: string[];
 }): string {
   const lines = [
@@ -287,6 +300,7 @@ export function formatConsolidateResult(result: {
     `Units stored: ${result.unitsStored}`,
     `Units skipped (dedup): ${result.unitsSkipped}`,
     `Units promoted: ${result.unitsPromoted}`,
+    ...formatRemoved(result.removed),
   ];
 
   if (result.pruneCandidates && result.pruneCandidates.length > 0) {
@@ -396,11 +410,13 @@ export function formatSyncResult(result: {
   errors: string[];
   categoriesImported?: number;
   entitiesImported?: number;
+  removed?: Removed;
 }): string {
   const lines = [
     `Files processed: ${result.filesProcessed}`,
     `Imported: ${result.imported}`,
     `Skipped: ${result.skipped}`,
+    ...formatRemoved(result.removed),
   ];
   if (result.categoriesImported && result.categoriesImported > 0) {
     lines.push(`Categories imported: ${result.categoriesImported}`);

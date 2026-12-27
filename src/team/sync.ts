@@ -11,6 +11,7 @@ import { addMessage, hashContent } from "../qmd";
 import { join } from "path";
 import { readConfig, mergeCategories, mergeEntities } from "./config";
 import { insertRelationship, type RelationshipPredicate } from "../learn/entities";
+import { createRedactor, type Found } from "../redact";
 
 // =============================================================================
 // Types
@@ -28,6 +29,8 @@ export type SyncResult = {
   errors: string[];
   categoriesImported: number;
   entitiesImported: number;
+  /** Secrets and personal details taken out of what teammates shared, per kind. */
+  removed: Found;
 };
 
 // =============================================================================
@@ -119,7 +122,10 @@ export async function syncTeamKnowledge(
     errors: [],
     categoriesImported: 0,
     entitiesImported: 0,
+    removed: [],
   };
+  // A teammate on an older version, or a hand-written file, may still carry secrets
+  const redactor = createRedactor();
 
   // Determine input directory
   let inputDir: string;
@@ -150,7 +156,7 @@ export async function syncTeamKnowledge(
   // Import custom categories + canonical entities from config.json (v2+)
   // before scanning files — entities must exist locally before per-file
   // "mentions"/relationship edges below can reference them.
-  const config = readConfig(inputDir);
+  const config = redactor.deep(readConfig(inputDir));
   if (config.categories && config.categories.length > 0) {
     result.categoriesImported = mergeCategories(db, config.categories);
   }
@@ -174,14 +180,14 @@ export async function syncTeamKnowledge(
 
       try {
         const content = await Bun.file(filePath).text();
-        const { meta, body } = parseFrontmatter(content);
 
-        // Compute content hash for dedup
-        const contentHash = await hashContent(body);
+        // Hash the file as it is, so files imported by earlier versions still match
+        const contentHash = await hashContent(parseFrontmatter(content).body);
         if (existingHashes.has(contentHash)) {
           result.skipped++;
           continue;
         }
+        const { meta, body } = parseFrontmatter(redactor.text(content));
 
         // Segmented and consolidated pipeline docs don't have
         // **user**/**assistant** patterns; treat the whole body as a single
@@ -206,7 +212,7 @@ export async function syncTeamKnowledge(
 
         // Extract title from heading
         const titleMatch = body.match(/^#\s+(.+)/m);
-        const title = titleMatch?.[1] || match.replace(/\.md$/, "");
+        const title = titleMatch?.[1] || redactor.text(match.replace(/\.md$/, ""));
 
         for (const msg of messages) {
           await addMessage(db, sessionId, msg.role, msg.content, { title });
@@ -283,6 +289,7 @@ export async function syncTeamKnowledge(
     result.errors.push(`Knowledge directory not found: ${knowledgeDir}`);
   }
 
+  result.removed = redactor.found();
   return result;
 }
 

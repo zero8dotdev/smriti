@@ -29,7 +29,9 @@ import {
   deleteKnowledgeUnit,
   archiveKnowledgeUnit,
 } from "../db";
-import { getSessionMessages } from "../team/share";
+import { getSessionMessages, sharedAuthor } from "../team/share";
+import { isShareableEntity } from "../team/config";
+import { createRedactor, redact, type Found } from "../redact";
 import { segmentSession } from "../team/segment";
 import { generateDocument, generateFrontmatter } from "../team/document";
 import { isSessionWorthSharing } from "../team/formatter";
@@ -40,6 +42,7 @@ import type { KnowledgeUnit } from "../team/types";
 import {
   resolveEntity,
   insertRelationship,
+  getEntity,
   getRelationships,
   findRelatedCandidates,
   type RelationshipPredicate,
@@ -84,6 +87,8 @@ export type ConsolidateResult = {
   unitsPruned?: number;
   unitsArchived?: number;
   pruneCandidates?: PruneCandidate[];
+  /** Secrets and personal details taken out before writing, per kind. */
+  removed: Found;
   errors: string[];
 };
 
@@ -95,7 +100,8 @@ export async function consolidateKnowledge(
   db: Database,
   options: ConsolidateOptions = {}
 ): Promise<ConsolidateResult> {
-  const author = options.author || AUTHOR;
+  const redactor = createRedactor();
+  const author = sharedAuthor(options.author || AUTHOR, redactor);
   const outputDir = options.outputDir || join(process.cwd(), SMRITI_DIR);
 
   const result: ConsolidateResult = {
@@ -103,6 +109,7 @@ export async function consolidateKnowledge(
     unitsStored: 0,
     unitsSkipped: 0,
     unitsPromoted: 0,
+    removed: [],
     errors: [],
   };
 
@@ -123,7 +130,7 @@ export async function consolidateKnowledge(
 
       const rawMessages: RawMessage[] = messages.map((m) => ({
         role: m.role,
-        content: m.content,
+        content: redactor.text(m.content),
       }));
 
       if (!isSessionWorthSharing(rawMessages)) continue;
@@ -178,7 +185,8 @@ export async function consolidateKnowledge(
 
   for (const stored of promotable) {
     try {
-      const unit: KnowledgeUnit = {
+      // Units stored by earlier versions were not redacted
+      const unit: KnowledgeUnit = redactor.deep({
         id: stored.id,
         topic: stored.topic,
         category: stored.category,
@@ -187,18 +195,18 @@ export async function consolidateKnowledge(
         files: stored.files,
         plainText: stored.plain_text,
         lineRanges: stored.line_ranges,
-      };
+      });
 
       // Bounded relationship inference: only runs if this unit shares a
       // canonical entity with at least one other unit, and costs exactly one
       // extra LLM call (same cost discipline as Stage 2) — persists what
       // ollamaCheckConflicts previously only computed ephemerally.
-      const candidates = findRelatedCandidates(db, stored.id, 5);
+      const candidates = redactor.deep(findRelatedCandidates(db, stored.id, 5));
       if (candidates.length > 0) {
         await inferRelationships(db, unit, candidates, options.model);
       }
 
-      const doc = await generateDocument(unit, stored.topic, {
+      const doc = await generateDocument(unit, unit.topic, {
         model: options.model,
         projectSmritiDir: outputDir,
         author,
@@ -218,7 +226,12 @@ export async function consolidateKnowledge(
         subjectId: stored.id,
         predicate: "mentions",
         objectType: "entity",
-      }).map((r) => r.object_id);
+      })
+        .map((r) => r.object_id)
+        .filter((id) => {
+          const entity = getEntity(db, id);
+          return !entity || isShareableEntity(entity);
+        });
       const outgoingEdges = getRelationships(db, {
         subjectType: "knowledge_unit",
         subjectId: stored.id,
@@ -236,7 +249,7 @@ export async function consolidateKnowledge(
         author,
         stored.project_id || undefined
       );
-      await Bun.write(filePath, fm + "\n\n" + doc.markdown);
+      await Bun.write(filePath, redactor.text(fm + "\n\n" + doc.markdown));
 
       const shareId = crypto.randomUUID().slice(0, 8);
       const shareHash = await hashContent(
@@ -255,7 +268,7 @@ export async function consolidateKnowledge(
         shareHash,
         doc.unitId,
         stored.relevance,
-        JSON.stringify(stored.entities)
+        JSON.stringify(unit.entities)
       );
 
       const relPath = `knowledge/${doc.category.replaceAll("/", "-")}/${doc.filename}`;
@@ -292,6 +305,7 @@ export async function consolidateKnowledge(
     );
   }
 
+  result.removed = redactor.found();
   return result;
 }
 
@@ -379,7 +393,7 @@ async function appendArchivedBanner(
     ? content.slice(0, frontmatterMatch[0].length) + "\n" + banner + content.slice(frontmatterMatch[0].length)
     : banner + "\n" + content;
 
-  await Bun.write(filePath, updated);
+  await Bun.write(filePath, redact(updated).text);
 }
 
 // =============================================================================
