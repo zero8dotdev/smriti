@@ -18,9 +18,15 @@ out again. Claude Code then calls Smriti at these moments:
 | Moment | What the agent gets |
 |--------|---------------------|
 | A session or subagent starts | Up to 5 lessons that always apply, and commands that need a special form |
-| You give it a task | Up to 4 lessons that match the task |
+| You give it a task | Up to 3 lessons that match the task |
+| It opens or changes a file | A lesson about that file or its folder, at most 4 in one session |
 | A command fails | The lesson that fixed the same error before, also when the failure hides behind a pipe or `; echo $?` |
 | A turn ends | Nothing. Smriti learns from the commands that failed and then worked |
+
+`smriti hooks install --review` adds one more: when a longer task that changed
+files ends, the agent is sent back once to compare its work with the task. It is
+off by default, because it costs another round and our practice runs do not show
+that it helps.
 
 A lesson is given at most once per session. Each call takes about 20 ms.
 

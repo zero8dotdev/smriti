@@ -32,9 +32,19 @@
    "Git, or a server the team runs. A reviewer approves each lesson. No payment or licences yet."
   ],
   [
+   "Room for Smriti to help on the practice jobs",
+   "Cheap model alone, no Smriti: finishes 14 of 16 on its latest try",
+   "Only 2 jobs, both from eslint-plugin-unicorn, are still open. The task text of one of them can be read two ways."
+  ],
+  [
    "Cheap model on 4 practice jobs from regal, twice each",
    "Without lessons: 8 of 8 finished, $5.04",
    "With lessons: 7 of 8 finished, $3.62. So lessons made work cheaper, not better. Too few runs to be sure of either."
+  ],
+  [
+   "Sending the agent back once to check its work",
+   "Without: 3 of 3 finished, $1.00 a run",
+   "With: 2 of 3 finished, $1.20 a run. No sign that it helps, so it is off unless you ask for it. One hard sqlglot job; I removed an impossible test from it after seeing these runs."
   ],
   [
    "Same as an expensive model at a fifth of the cost",
@@ -43,15 +53,15 @@
   ],
   [
    "Final check on projects the builders never saw",
-   "Not run",
-   "Being prepared: 13 new jobs and 15 past ones from 5 projects, chosen by a separate agent. The cheap model alone runs first."
+   "13 new jobs from 5 projects, run with the cheap model alone. A separate agent holds the results until Smriti's code is frozen.",
+   "Not run with Smriti, or with the expensive model. Waiting for a budget."
   ]
  ],
  "note": "The search numbers come from chat conversations, not coding sessions. The job numbers are practice: I improve Smriti on these jobs, so only the final check counts.",
  "needs": [
   [
    "A budget for test runs",
-   "About $27 used so far at list prices, inside this Claude session. Without a figure from you I stop at $50. Running the expensive model on all 13 final jobs needs about $30 more than that allows."
+   "About $47 of my own $50 limit is used, at list prices, inside this Claude session. The final check with Smriti and with the expensive model, plus practice before it, needs a limit of $100."
   ],
   [
    "Permission to read your own past sessions",
