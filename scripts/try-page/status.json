@@ -32,26 +32,26 @@
    "Git, or a server the team runs. A reviewer approves each lesson. No payment or licences yet."
   ],
   [
-   "Cheap model on 6 practice jobs (sqlglot, regal)",
-   "Without lessons: 5 of 6 finished, $3.81",
-   "With lessons: 5 of 6 finished, $2.23, plus about $0.05 to write the lessons. One run each, so partly chance."
+   "Cheap model on 4 practice jobs from regal, twice each",
+   "Without lessons: 8 of 8 finished, $5.04",
+   "With lessons: 7 of 8 finished, $3.62. So lessons made work cheaper, not better. Too few runs to be sure of either."
   ],
   [
    "Same as an expensive model at a fifth of the cost",
    "Not measured",
-   "Not shown yet. On 2 practice jobs the expensive model finished neither and cost $4.04; the cheap one is strong even without Smriti."
+   "Not measured. An earlier version of this page said the expensive model finished neither of 2 jobs. Those tasks were worded ambiguously, so that comparison was not fair and is withdrawn."
   ],
   [
    "Final check on projects the builders never saw",
    "Not run",
-   "Not run yet. A separate agent is preparing the jobs."
+   "Being prepared: 13 new jobs and 15 past ones from 5 projects, chosen by a separate agent. The cheap model alone runs first."
   ]
  ],
  "note": "The search numbers come from chat conversations, not coding sessions. The job numbers are practice: I improve Smriti on these jobs, so only the final check counts.",
  "needs": [
   [
    "A budget for test runs",
-   "About $14 used so far at list prices, inside this Claude session. Without a figure from you I stop at $50."
+   "About $27 used so far at list prices, inside this Claude session. Without a figure from you I stop at $50. Running the expensive model on all 13 final jobs needs about $30 more than that allows."
   ],
   [
    "Permission to read your own past sessions",
