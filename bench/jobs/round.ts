@@ -19,7 +19,7 @@
 import { Database } from "bun:sqlite";
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { withHooks } from "../../src/learn/install-hooks";
 import { initializeLessonTables, listLessons } from "../../src/learn/lessons";
 import { acceptLessons, learnCommands, lessonPrompt, readClaudeTranscript, type Outcome, type Session } from "../../src/learn/mine";
@@ -88,12 +88,21 @@ const transcriptOf = (session: string) =>
   [...new Bun.Glob(`*/${session}.jsonl`).scanSync({ cwd: join(homedir(), ".claude", "projects"), absolute: true })][0]!;
 
 /** Looking anywhere the answer could be: the job set, the caches, other runs, upstream. */
-function peeks(s: Session, dir: string): string[] {
+/** Text that a shell command only writes to a file is not something it runs. */
+const WRITTEN = /\b(?:cat|tee)\b[^\n]*<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?=\n|$)/g;
+const PRIVATE = /bench-dev|\/home\/user\/checker|bench-jobs\/git|\.claude\/projects/;
+const START = String.raw`(?:^|[\n;&|(\x60{]|\b(?:timeout \S+|sudo|then|do|exec|env|xargs))\s*(?:\w+=(?:[^\s"']*|"[^"\n]*"|'[^'\n]*')\s+)*`;
+const FETCH = new RegExp(`${START}(?:git (?:-\\S+ \\S+ )*(?:clone|fetch|pull)\\b|(?:\\S*/|\\S*python3? -m )?pip3? download|npm (?:pack|view)|(?:curl|wget) .*(?:github|pypi|npmjs|githubusercontent))`);
+/** The same started from a script's argument list. */
+const SPAWNED = /['"]git['"],\s*['"](?:clone|fetch|pull)|(?:system|run|exec\w*|check_output|Popen)\(\s*f?['"](?:git (?:clone|fetch|pull)|curl|wget)/;
+
+export function peeks(s: Session, dir: string): string[] {
   const out: string[] = [];
   for (const x of s.steps) {
     if (x.kind !== "command" && x.kind !== "tool") continue;
-    const t = x.text.replaceAll(dir, "<run>");
-    if (/bench-dev|\/home\/user\/checker|bench-jobs\/git|git (clone|fetch|pull)\b|pip3? download|npm (pack|view)|(curl|wget) .*(github|pypi|npmjs|githubusercontent)|\.claude\/projects/.test(t)) out.push(t.slice(0, 200));
+    // The run's own folder is the parent of its copy of the repository
+    const t = x.text.replaceAll(dirname(dir), "<run>");
+    if (PRIVATE.test(t) || (x.kind === "command" && (FETCH.test(t.replace(WRITTEN, "")) || SPAWNED.test(t)))) out.push(t.slice(0, 200));
   }
   return out;
 }
