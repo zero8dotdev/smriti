@@ -34,14 +34,17 @@ export const AUTH_MIGRATION: RecallScenario = {
   ],
   probes: [
     {
-      // FTS5 MATCH is an AND of all terms within one message — terms must
-      // be literally present, not natural-language phrasing (see msg2:
-      // "Use server-side session cookies, drop JWT for auth entirely.").
+      // The distractor shares "auth" and "session", so it may show up too.
       query: "JWT session cookies auth",
       description: "core decision recall — must surface the migration session",
       expectHitSessionIds: ["auth-s1"],
       expectHitSubstrings: ["server-side session cookies"],
-      expectMissSessionIds: ["auth-s3-distractor"],
+    },
+    {
+      query: "why did we stop using JWT for auth and move to session cookies?",
+      description: "the same decision asked as a full question",
+      expectHitSessionIds: ["auth-s1"],
+      topK: 1,
     },
     {
       query: "mobile cookie migration",

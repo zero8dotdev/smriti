@@ -46,6 +46,22 @@ function trackRetrieval(db: Database, results: SearchResult[]): void {
   }
 }
 
+/**
+ * One result per session, best session first. A question usually repeats the
+ * query's words better than its answer does, so when a session's best match is
+ * a user message and an assistant message scored nearly as well, show the answer.
+ */
+export function bestPerSession(results: SearchResult[]): SearchResult[] {
+  const best = new Map<string, SearchResult>();
+  for (const r of results) {
+    const top = best.get(r.session_id);
+    if (!top) best.set(r.session_id, r);
+    else if (top.role === "user" && r.role === "assistant" && r.score >= top.score * 0.6)
+      best.set(r.session_id, { ...r, score: top.score });
+  }
+  return [...best.values()];
+}
+
 // =============================================================================
 // Filtered Recall
 // =============================================================================
@@ -102,20 +118,15 @@ export async function recall(
     category: options.category,
     project: effectiveProject,
     agent: options.agent,
-    limit: options.limit || DEFAULT_RECALL_LIMIT,
+    // Several messages of one session collapse into one result below
+    limit: (options.limit || DEFAULT_RECALL_LIMIT) * 5,
     includeThinking: options.includeThinking,
     includeArtifacts: options.includeArtifacts,
     includeAttachments: options.includeAttachments,
     includeVoiceNotes: options.includeVoiceNotes,
   });
 
-  // Deduplicate by session (keep best score per session)
-  const sessionSeen = new Map<string, boolean>();
-  const deduped = results.filter((r) => {
-    if (sessionSeen.has(r.session_id)) return false;
-    sessionSeen.set(r.session_id, true);
-    return true;
-  });
+  const deduped = bestPerSession(results).slice(0, options.limit || DEFAULT_RECALL_LIMIT);
 
   // Optionally synthesize
   let synthesis: string | undefined;

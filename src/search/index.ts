@@ -8,7 +8,7 @@
 import type { Database } from "bun:sqlite";
 import { DEFAULT_SEARCH_LIMIT } from "../config";
 import { searchMemoryFTS, searchMemoryVec } from "../qmd";
-import { buildMemoryFTS5Query } from "../memory";
+import { buildMemoryFTS5Query, WEAK_MATCH_FLOOR } from "../memory";
 
 // =============================================================================
 // Types
@@ -79,11 +79,14 @@ export function searchFiltered(
   // way the index was (see buildMemoryFTS5Query) rather than interpolated raw
   // — raw user input was parsed as FTS5 grammar, so "node-llama-cpp" failed
   // with `no such column: llama` and "2.8.3" with `syntax error near "."`.
-  // Parenthesised so the column filter binds to the whole AND group.
+  // Parenthesised so the column filter binds to the whole group.
   const ftsQuery = buildMemoryFTS5Query(query);
   if (!ftsQuery) return [];
   conditions.push(`memory_fts MATCH ?`);
   params.push(`{${columns.join(" ")}} : (${ftsQuery})`);
+
+  // Forgotten (soft-deleted) sessions stay out of results
+  conditions.push(`ms.active = 1`);
 
   // Category filter
   if (filters.category) {
@@ -128,7 +131,7 @@ export function searchFiltered(
       mm.id AS message_id,
       mm.role,
       mm.content,
-      (1.0 / (1.0 + ABS(bm25(memory_fts, ${weights.join(", ")})))) AS score,
+      (-bm25(memory_fts, ${weights.join(", ")})) AS score,
       'fts' AS source,
       sm.project_id AS project,
       sm.agent_id AS agent
@@ -141,7 +144,14 @@ export function searchFiltered(
     LIMIT ?
   `;
 
-  const ftsRows = db.prepare(sql).all(...params) as SearchResult[];
+  // bm25 is negative and more negative is better, so the raw score above is its
+  // negation. Squash it onto 0..1 here, keeping "higher is better".
+  const rows = db.prepare(sql).all(...params) as SearchResult[];
+  const floor = Math.max(0, rows[0]?.score ?? 0) * WEAK_MATCH_FLOOR;
+  const ftsRows = rows.filter((r) => r.score >= floor).map((r) => ({
+    ...r,
+    score: Math.max(0, r.score) / (1 + Math.max(0, r.score)),
+  }));
 
   // Also search query aliases (from smriti enrich --queries) and merge in sessions
   // not already surfaced by FTS.
@@ -173,7 +183,9 @@ function searchByQueryAliases(
   if (!tableExists) return [];
 
   const aliasConditions: string[] = ["smriti_queries_fts MATCH ?", "ms.active = 1"];
-  const aliasParams: any[] = [query];
+  const aliasQuery = buildMemoryFTS5Query(query);
+  if (!aliasQuery) return [];
+  const aliasParams: any[] = [aliasQuery];
 
   if (filters.project) {
     aliasConditions.push("sm.project_id = ?");

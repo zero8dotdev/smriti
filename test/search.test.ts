@@ -12,8 +12,8 @@ import {
   insertAttachment,
   insertVoiceNote,
 } from "../src/db";
-import { searchFiltered, listSessions } from "../src/search/index";
-import { buildMemoryFTS5Query } from "../src/memory";
+import { searchFiltered, searchFTS, listSessions } from "../src/search/index";
+import { buildMemoryFTS5Query, addMessage } from "../src/memory";
 
 let db: Database;
 
@@ -183,7 +183,7 @@ test("searchFiltered finds voice note content", () => {
 
 test("searchFiltered excludes thinking by default", () => {
   // "marginal tax bracket" only appears in thinking blocks
-  const results = searchFiltered(db, "marginal bracket");
+  const results = searchFiltered(db, "\"marginal tax bracket\"");
   expect(results.length).toBe(0);
 });
 
@@ -265,14 +265,39 @@ test("searchFiltered matches dotted version strings", () => {
   expect(results.some((r) => r.session_id === "s1")).toBe(true);
 });
 
-test("searchFiltered still narrows — punctuated queries are ANDed, not dropped", () => {
+test("searchFiltered returns nothing when no word of the query is stored", () => {
   expect(searchFiltered(db, "sqlite-vec", { limit: 10 }).length).toBeGreaterThan(0);
-  expect(searchFiltered(db, "nothing-here-xyz", { limit: 10 }).length).toBe(0);
+  expect(searchFiltered(db, "qwerty-zxcv-xyz", { limit: 10 }).length).toBe(0);
+});
+
+// Regression: every word had to match, so a full question found nothing, and
+// the score was inverted, so the best match came back last.
+test("a full question finds the session that answers it, best match first", async () => {
+  await addMessage(db, "rl", "user", "The public API needs rate limiting before launch", { title: "API limits" });
+  await addMessage(db, "rl", "assistant", "Rate limiting is a token bucket in Redis, 100 requests a minute per key");
+  await addMessage(db, "other", "user", "We should rate this library before adopting it", { title: "Libraries" });
+  for (const find of [searchFTS, searchFiltered] as const) {
+    const results = find(db, "how did we handle rate limiting") as { session_id: string; score: number }[];
+    expect(results[0]?.session_id).toBe("rl");
+    const scores = results.map((r) => r.score);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  }
+});
+
+test("a quoted phrase must be present word for word", () => {
+  expect(buildMemoryFTS5Query('"rate limiting" in redis')).toBe('"rate limiting" AND ("rate limiting" OR "redis"*)');
+  expect(searchFiltered(db, '"limiting rate"').length).toBe(0);
+});
+
+test("forgotten sessions do not come back in filtered search", () => {
+  db.prepare(`UPDATE memory_sessions SET active = 0 WHERE id = 'rl'`).run();
+  expect(searchFiltered(db, "token bucket redis").some((r) => r.session_id === "rl")).toBe(false);
 });
 
 test("buildMemoryFTS5Query tokenizes on the same boundaries as the index", () => {
-  expect(buildMemoryFTS5Query("node-llama-cpp")).toBe('"node"* AND "llama"* AND "cpp"*');
-  expect(buildMemoryFTS5Query("2026.4.10")).toBe('"2026"* AND "4"* AND "10"*');
+  expect(buildMemoryFTS5Query("node-llama-cpp")).toBe('"node"* OR "llama"* OR "cpp"* OR "node llama cpp"');
+  expect(buildMemoryFTS5Query("2026.4.10")).toBe('"2026"* OR "4" OR "10" OR "2026 4 10"');
+  expect(buildMemoryFTS5Query("how did it do that")).toBe('"how"* OR "did"* OR "it" OR "do" OR "that"*');
   expect(buildMemoryFTS5Query("plain")).toBe('"plain"*');
   expect(buildMemoryFTS5Query("   ")).toBe(null);
   expect(buildMemoryFTS5Query("!!!")).toBe(null);

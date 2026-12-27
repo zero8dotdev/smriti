@@ -31,7 +31,6 @@ export const DEPLOY_PIPELINE: RecallScenario = {
   ],
   probes: [
     {
-      // FTS5 MATCH is an AND of all terms within one message — literal terms only.
       query: "CI pipeline flaky",
       description: "single-session recall scoped to api-service — must not pull in the same-vocabulary frontend-app session",
       expectHitSessionIds: ["deploy-s1"],

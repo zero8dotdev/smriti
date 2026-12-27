@@ -32,6 +32,15 @@ smriti search "auth" --project myapp --agent claude-code
 smriti search "deployment" --category decision --limit 10
 ```
 
+You can type a full question. Common words are ignored, any other word may
+match, and messages holding more of the rarer words come first. Put words in
+double quotes to demand that exact phrase:
+
+```bash
+smriti search "how did we handle rate limiting"
+smriti search '"token bucket" redis'
+```
+
 Filters (`--project`, `--category`, `--agent`) narrow results with SQL JOINs
 against Smriti's metadata tables. They compose — all filters apply together.
 

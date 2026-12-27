@@ -129,19 +129,30 @@ The top-rank bonus (+0.05) dominates — being #1 in either list is worth 3x a s
 
 ### 1. FTS5 Query Building
 
-**QMD's `buildMemoryFTS5Query()`** (used in unfiltered recall):
+**`buildMemoryFTS5Query()`** builds the MATCH for both unfiltered recall and
+`searchFiltered()`:
 ```typescript
-// "how to configure auth" → '"how"* AND "to"* AND "configure"* AND "auth"*'
-sanitizeMemoryFTSTerm(t) → strip non-alphanumeric, lowercase
-terms.map(t => `"${t}"*`).join(' AND ')  // prefix match + boolean AND
+// "how to configure auth" → '"configure"* OR "auth"*'
+// "node-llama-cpp"        → '"node"* OR "llama"* OR "cpp"* OR "node llama cpp"'
+// '"rate limiting" redis' → '"rate limiting" AND ("rate limiting" OR "redis"*)'
 ```
+Common words are dropped, any other word may match, and bm25 ranks. Matches
+under 30% of the best score are dropped (`WEAK_MATCH_FLOOR`). Quoted phrases
+must be present.
 
-**Smriti's `searchFiltered()`** (used in filtered search/recall):
-```typescript
-// Raw user input passed directly to MATCH
-conditions.push(`mf.content MATCH ?`);
-params.push(query);  // NO sanitization, NO prefix matching
-```
+Up to 0.9.2 the words were joined with `AND`, so one message had to hold every
+word. Measured on LoCoMo (1,536 public questions, no embeddings) with
+`test/eval/locomo.eval.ts`:
+
+| | 0.9.2 | now |
+|---|---|---|
+| Right session in the top ten | 0.6% | 94.3% |
+| Right session first | 0.5% | 65.8% |
+| Right message in the top ten | 0.1% | 66.1% |
+| Returns nothing | 99.2% | 0.2% |
+| Ten sessions picked at random | 44% | 44% |
+
+LoCoMo is public chat data, not coding sessions. Use it to find bugs only.
 
 ### 2. BM25 Scoring
 
