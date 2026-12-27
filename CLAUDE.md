@@ -134,6 +134,10 @@ smriti embed                     # Build vector embeddings
 smriti categorize                # Auto-categorize sessions
 smriti share --project myapp     # Export to .smriti/ for git
 smriti sync                      # Import team knowledge
+smriti learn <session-id>        # Learn lessons from a session
+smriti lessons for "<task>"      # What an agent would be given
+smriti hooks install             # Give lessons to Claude Code (docs/lessons.md)
+smriti team help                 # Team lesson server (docs/team-server.md)
 
 # Daemon (v0.8+) — cross-agent capture in the background
 smriti daemon install            # Install LaunchAgent/systemd unit; auto-start at login
@@ -185,6 +189,10 @@ src/
 ├── search/
 │   ├── index.ts          # Filtered FTS search + session listing
 │   └── recall.ts         # Recall with synthesis
+├── redact.ts             # Removes secrets before anything is stored in a lesson or shared
+├── hook.ts               # What Claude Code's hooks run (no QMD import, ~20 ms)
+├── learn/                # Lessons: store and pick, mine, CLI, share, hook install
+├── team-server/          # Self-hosted server that shares lessons in a team
 ├── categorize/
 │   ├── schema.ts         # Category tree definitions
 │   └── classifier.ts     # Auto-categorization (rule-based + LLM)

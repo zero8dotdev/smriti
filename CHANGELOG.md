@@ -1,3 +1,18 @@
+## [Unreleased]
+
+### Fixes
+- `smriti recall` and `smriti search` found nothing for ordinary questions,
+  because every word had to match. Any word may match now and the best match
+  comes first. On 1,536 LoCoMo questions, searches that return nothing fell from
+  99.2% to 0.2%, and the right session is in the top ten for 94.3% (was 0.6%).
+- Filtered search listed the worst match first and showed forgotten sessions.
+
+### New
+- Lessons: `smriti learn`, `smriti lessons` and `smriti hooks install`. See
+  `docs/lessons.md`.
+- Team server: `smriti team serve`. See `docs/team-server.md`.
+- Passwords, keys and tokens are removed from everything that is shared.
+
 ## [0.9.2] - 2026-08-25
 
 ### 🎯 Release Overview

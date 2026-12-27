@@ -220,11 +220,21 @@ smriti context --dry-run      # Preview without writing
 smriti compare --last         # Compare last 2 sessions (tokens, tools, files)
 smriti compare <id-a> <id-b>  # Compare specific sessions
 
+# Lessons: short, proven facts given to your agents when they matter
+smriti hooks install          # Let Claude Code receive and learn lessons
+smriti learn <session-id>     # Learn from one session
+smriti lessons                # See, approve or retire lessons
+smriti lessons for "add a parser"   # What an agent would be given for a task
+
 # Team sharing
 smriti share --project myapp  # Export to .smriti/ for git
 smriti sync                   # Import teammates' shared knowledge
 smriti team                   # View team contributions
+smriti team help              # Share lessons through your own team server
 ```
+
+[Lessons](docs/lessons.md) and the [team server](docs/team-server.md) have their
+own pages.
 
 ---
 
@@ -272,7 +282,9 @@ Smriti is local-first by design. No cloud, no telemetry, no accounts.
 - Embeddings computed locally via
   [node-llama-cpp](https://github.com/withcatai/node-llama-cpp)
 - Synthesis via local [Ollama](https://ollama.ai) (optional)
-- Team sharing happens through git — you control what gets committed
+- Team sharing happens through git, or through a [team server](docs/team-server.md)
+  you run yourself — you control what gets shared
+- Passwords, keys and tokens are removed before anything is shared
 
 ---
 
