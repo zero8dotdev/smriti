@@ -3,7 +3,7 @@
  * One round of the benchmark: the same jobs in several arms, scored together.
  *
  *   round.ts plan   <round dir> <jobs dir> --role history|test --arms off,on [--reps n] [--db lessons.sqlite] [--only repo]
- *   round.ts run    <round dir> [--cheap haiku] [--big opus] [--parallel 4] [--cap 3]
+ *   round.ts run    <round dir> [--cheap haiku] [--big opus] [--parallel 4] [--cap 3] [--hide dir,dir]
  *                                         start the agents (`claude -p`), then score them
  *   round.ts learn  <round dir> <lessons.sqlite> [--model opus]   write lessons from the scored runs
  *   round.ts report <round dir>...        finished jobs and cost per arm
@@ -121,7 +121,7 @@ if (cmd === "plan") {
   save(runs);
   console.log(`${fresh.length} runs ready, ${runs.length} in all`);
 } else if (cmd === "run") {
-  const runs = load(), hide = [...new Set(runs.map((r) => resolve(r.jobDir, "../..")))].concat(CACHED_HISTORY, round);
+  const runs = load(), hide = [...new Set(runs.map((r) => resolve(r.jobDir, "../..")))].concat(CACHED_HISTORY, round, ...(flag("--hide")?.split(",") ?? []));
   await pool(runs.filter((r) => r.pass === undefined), Number(flag("--parallel") ?? 4), async (r) => {
     const own = join(round, r.id), settings = join(own, "settings.json"), lessons = join(own, "lessons.sqlite");
     writeFileSync(settings, JSON.stringify(r.arm === "on" ? withHooks({}, true) : {}));
