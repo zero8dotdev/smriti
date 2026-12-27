@@ -13,7 +13,8 @@ import {
   insertVoiceNote,
 } from "../src/db";
 import { searchFiltered, searchFTS, listSessions } from "../src/search/index";
-import { buildMemoryFTS5Query, addMessage } from "../src/memory";
+import { addMessage } from "../src/memory";
+import { buildMemoryFTS5Query } from "../src/search/query";
 
 let db: Database;
 

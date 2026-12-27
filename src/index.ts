@@ -7,6 +7,7 @@
  * schema-based categorization, and team knowledge sharing.
  */
 
+import { join } from "node:path";
 import { initSmriti, closeDb, getCategories, getCategoryTree, addCategory, listProjects, tagSession, getProjectReport, type ProjectInspectReport, getTagUsage, type TagUsageEntry, computeDensityScore, updateDensityScore, insertSessionQueries, getUnenrichedSessionIds, listKnowledgeUnits, forgetSession } from "./db";
 import { getMessages, getSession, getMemoryStatus, embedMemoryMessages } from "./qmd";
 import { ingest, ingestAll } from "./ingest/index";
@@ -16,6 +17,8 @@ import { searchFiltered, listSessions } from "./search/index";
 import { recall } from "./search/recall";
 import { shareKnowledge } from "./team/share";
 import { syncTeamKnowledge, listTeamContributions } from "./team/sync";
+import { exportLessons, importLessons } from "./learn/share-lessons";
+import { projectOf } from "./learn/project";
 import { consolidateKnowledge } from "./learn/consolidate";
 import { findEntity, getUnitsForEntity, getRelationships } from "./learn/entities";
 import {
@@ -224,6 +227,9 @@ Commands:
   learnings [options]          List extracted knowledge units (tier, retrievals, relevance)
   graph <entity>               Show a canonical entity's mentions and relationship edges
   sync                         Import team knowledge from .smriti/
+  learn [session]              Learn lessons from a session (smriti learn --help)
+  lessons [for "<task>"]       List lessons, or show what an agent would be given
+  hooks install                Give lessons to Claude Code at the right moment
   team                         View team contributions
   list [filters]               List sessions
   show <session-id>            Show session messages
@@ -369,6 +375,19 @@ async function main() {
   // daemon opens its own DB handle per flush (smoke-test finding 3).
   if (command === "daemon") {
     await runDaemonCommand(args);
+    return;
+  }
+
+  // Lessons use their own light connection: no QMD store, no models
+  if (command === "learn" || command === "lessons" || command === "hooks") {
+    const { runLearnCommand } = await import("./learn/cli");
+    const { openLessonDb } = await import("./hook");
+    try {
+      await runLearnCommand(args, openLessonDb());
+    } catch (err: any) {
+      console.error(err.message);
+      process.exit(1);
+    }
     return;
   }
 
@@ -888,6 +907,8 @@ async function main() {
         });
 
         console.log(formatShareResult(result));
+        const shared = exportLessons(db, result.outputDir, projectOf(result.outputDir));
+        if (shared) console.log(`Lessons in ${result.outputDir}/lessons.jsonl: ${shared}`);
         break;
       }
 
@@ -977,6 +998,9 @@ async function main() {
         });
 
         console.log(formatSyncResult(result));
+        const inputDir = getArg(args, "--input") || join(process.cwd(), ".smriti");
+        const learned = importLessons(db, inputDir);
+        if (learned) console.log(`Lessons from your team: ${learned}`);
         break;
       }
 

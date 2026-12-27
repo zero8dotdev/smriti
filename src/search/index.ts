@@ -8,7 +8,7 @@
 import type { Database } from "bun:sqlite";
 import { DEFAULT_SEARCH_LIMIT } from "../config";
 import { searchMemoryFTS, searchMemoryVec } from "../qmd";
-import { buildMemoryFTS5Query, WEAK_MATCH_FLOOR } from "../memory";
+import { buildMemoryFTS5Query, WEAK_MATCH_FLOOR } from "./query";
 
 // =============================================================================
 // Types

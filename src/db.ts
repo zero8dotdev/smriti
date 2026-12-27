@@ -7,6 +7,7 @@
  * DB lifecycle: initSmriti() → createStore() (SDK) → setQmdStore() → initializeSmritiTables()
  */
 
+import { initializeLessonTables } from "./learn/lessons";
 import { Database } from "bun:sqlite";
 import { mkdirSync, existsSync, unlinkSync } from "fs";
 import { dirname, join } from "path";
@@ -40,6 +41,7 @@ export async function closeDb(): Promise<void> {
 
 /** Create all Smriti tables if they don't exist */
 export function initializeSmritiTables(db: Database): void {
+  initializeLessonTables(db);
   db.exec(`
     -- Agent registry
     CREATE TABLE IF NOT EXISTS smriti_agents (
