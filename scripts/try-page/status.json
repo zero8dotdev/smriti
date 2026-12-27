@@ -1,0 +1,19 @@
+{
+ "updated": "27 December 2026",
+ "rows": [
+  ["Right session in the top ten (1,536 LoCoMo questions)", "0.6%", "94.3%. Picking ten sessions at random gives 44%."],
+  ["Questions that return nothing", "99.2%", "0.2%"],
+  ["Best match shown first in filtered search", "No, it came last", "Yes"],
+  ["Lessons given to the agent on their own", "None", "At session start, on a new task and after a failed command. Takes about 20 ms."],
+  ["Secrets removed before sharing", "No code for it", "Built, try it above"],
+  ["Cheap model finishes more real coding jobs", "Not measured", "Not measured yet. Jobs are being prepared."],
+  ["Same as an expensive model at a fifth of the cost", "Not measured", "Not measured yet"]
+ ],
+ "note": "The search numbers come from chat conversations, not coding sessions. They show that search works, not that agents do better work.",
+ "needs": [
+  ["A budget for test runs", "Runs so far use this Claude session. Tell me the most you want spent on the final check, or I will keep rounds small."],
+  ["Permission to read your own past sessions", "Real sessions show whether the lessons are any good. Until you say yes I only use sessions made for the test. The box above lets you look for yourself first."],
+  ["Two or three teams to try it, later", "Not yet. I will ask once the numbers say it helps."],
+  ["Your yes before each of these", "Releasing a version, publishing a package, sharing anyone's sessions, contacting anyone, or taking money. None of these has been done."]
+ ]
+}

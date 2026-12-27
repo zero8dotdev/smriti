@@ -82,6 +82,12 @@ test("only proven lessons of this project are given, once per session", () => {
   expect(pickLessons(db, ask, { project: "a/b", sessionId: "s2" }).length).toBe(1);
 });
 
+test("plural, tense and camelCase do not hide a match", () => {
+  const l = lesson({ title: "Totals are cached", trigger: "invoices, rateLimit, caching totals", lesson: "Purge them." });
+  for (const text of ["Cache the invoice", "Raise the rate limit", "The invoice total is wrong"])
+    expect(pickLessons(db, { kind: "task", text }, { project: "a/b" }).map((x) => x.id)).toEqual([l.id]);
+});
+
 test("an unrelated task gets nothing", () => {
   lesson();
   expect(pickLessons(db, { kind: "task", text: "Fix the typo in the pricing page" }, { project: "a/b" })).toEqual([]);

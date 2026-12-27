@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Try Smriti</title>
+<meta name="claude:search" content="A page to try Smriti, a memory for coding agents. Type a question and compare the old word search with the new one, see which lesson an agent would be given for a task or error, drop in a Claude Code session file to read it on the spot, and check secret removal. Also shows test results so far and what is needed from the owner. Dark navy page with a field of coloured cells.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@800&family=Red+Hat+Mono&family=Red+Hat+Text:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--deep:#070d24;--up:#14204d;--ink:#eef2ff;--soft:#b4c0e6;--line:#33437f;--a:#f7e463;--b:#4fc1c6;--c:#3b4fd8;--no:#e8452c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.n{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px);max-width:24ch}h2{font-size:clamp(25px,3.2vw,34px)}h3{font-size:17px;margin:0 0 6px}
+p{margin:0;max-width:66ch}a{color:var(--b)}code,pre{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere}
+.in{max-width:1240px;margin:auto;padding:0 20px}.soft{color:var(--soft)}
+header .in{padding-top:36px;display:grid;gap:14px}
+#field{display:grid;grid-template-columns:repeat(auto-fill,minmax(10px,1fr));gap:2px;margin-top:24px}
+#field i{aspect-ratio:1;background:var(--no);transition:background .5s}
+#field i[data-r="1"]{background:var(--a)}#field i[data-r="2"]{background:var(--b)}#field i[data-r="3"],#field i[data-r="4"]{background:var(--c)}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;margin:14px 0 0}.key span::before{content:"";display:inline-block;width:12px;height:12px;background:var(--k);margin-inline-end:7px;vertical-align:-1px}
+.seg{display:inline-flex;border:1px solid var(--line);justify-self:start}
+button{font:600 16px "Red Hat Text",system-ui,sans-serif;min-height:44px;padding:0 18px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;border-radius:0}
+.seg button{border:0}button[aria-pressed=true],button.go{background:var(--a);color:#0b1433;border-color:var(--a)}
+button:hover{border-color:var(--ink)}:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+section{padding:56px 0}section:nth-of-type(even){background:var(--deep)}section .in{display:grid;gap:20px}
+input,textarea{font:16px/1.5 "Red Hat Text",system-ui,sans-serif;width:100%;background:var(--up);color:var(--ink);border:1px solid var(--line);padding:11px 14px;border-radius:0}
+textarea{min-height:110px;resize:vertical}label{font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px}
+.picks{display:flex;flex-wrap:wrap;gap:8px}.picks button{font-weight:400;font-size:15px;min-height:44px;padding:6px 14px;text-align:start}
+ol,ul{margin:0;padding:0;list-style:none}.hits li{padding:12px 0;border-top:1px solid var(--line)}.hits b{display:block}
+.none{padding:22px 0;border-top:1px solid var(--line);color:#ff9d8c;font-weight:600}
+.out{background:var(--up);padding:18px;white-space:pre-wrap;margin:0}.out mark{background:var(--a);color:#0b1433}
+#drop{border:2px dashed var(--line);padding:26px 20px;display:grid;gap:10px;justify-items:start}#drop.over{border-color:var(--a)}
+table{border-collapse:collapse;width:100%}td,th{text-align:start;padding:11px 14px 11px 0;border-top:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--soft)}
+.ask li{padding:18px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+footer{padding:28px 0;font-size:14px;color:var(--soft)}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><div class="in">
+<h1>Smriti now finds the right session for 94 of 100 questions</h1>
+<p class="soft">Each cell is one of 1,536 public test questions. The old word search found the right session for 9 of them. Whether this helps a cheap model finish more coding jobs is <a href="#results">being tested now</a>.</p>
+<div class="seg" role="group" aria-label="Version"><button id="b-before" aria-pressed="false">Version 0.9.2</button><button id="b-now" aria-pressed="true">Now</button></div>
+<div><div id="field" role="img" aria-label="Field of 1,536 cells, one per question, coloured by where the right session came"></div>
+<div class="key"><span style="--k:var(--a)">Right session first: <b id="k1"></b></span><span style="--k:var(--b)">Second or third: <b id="k2"></b></span><span style="--k:var(--c)">Lower: <b id="k3"></b></span><span style="--k:var(--no)">Not found: <b id="k4"></b></span></div></div>
+</div></header>
+
+<section id="ask" style="background:none"><div class="in">
+<h2>Ask the memory a question</h2>
+<p class="soft">It holds 12 short sample sessions from an online shop, written for this page. Ask the way you would ask a colleague.</p>
+<div><label for="q">Question</label><input id="q" value="how did we handle rate limiting" autocomplete="off"></div>
+<div class="picks" id="qs"></div>
+<div class="two"><div><h3>Version 0.9.2</h3><div id="old"></div></div><div><h3>Now</h3><div id="new"></div></div></div>
+</div></section>
+
+<section id="lesson"><div class="in">
+<h2>See what an agent would be told</h2>
+<p class="soft">Give an agent a task, or let a command fail. Smriti adds a lesson only when one fits, so most of the time it stays silent.</p>
+<div class="picks" id="ts"></div>
+<div class="two"><div><label for="t">Task</label><textarea id="t">Add a discount code to the invoice total</textarea></div>
+<div><label for="e">Or an error from a command</label><textarea id="e"></textarea></div></div>
+<div><h3>Added to the agent's context</h3><pre class="out" id="told"></pre></div>
+</div></section>
+
+<section id="own"><div class="in">
+<h2>Try it on one of your own sessions</h2>
+<p class="soft">Drop in a Claude Code session file. It is read in this page and sent nowhere. You will find them in <code>~/.claude/projects/</code>.</p>
+<div id="drop"><label for="f">Session file (.jsonl)</label><input type="file" id="f" accept=".jsonl,.json,.txt"></div>
+<div id="mine" class="two" hidden></div>
+</div></section>
+
+<section id="secret"><div class="in">
+<h2>Check what is removed before anything is shared</h2>
+<div class="two"><div><label for="s">Text from a session</label><textarea id="s" style="min-height:190px"></textarea></div><div><h3>What your team would see</h3><pre class="out" id="clean"></pre></div></div>
+</div></section>
+
+<section id="results"><div class="in">
+<h2>What is proven, and what is not</h2>
+<table class="stack"><thead><tr><th>Question</th><th>Before</th><th>Now</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="soft" id="note"></p>
+</div></section>
+
+<section id="need"><div class="in">
+<h2>What I need from you</h2>
+<ol class="ask" id="needs"></ol>
+</div></section>
+<footer><div class="in">Updated <span id="when"></span>. Code: branch <code>claude/stoic-wozniak-uudfym</code> of zero8dotdev/smriti. Search test data: LoCoMo, snap-research.</div></footer>
+
+<script type="module">
+/*DATA*/
+const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const f=$('field');f.innerHTML='<i></i>'.repeat(RANKS.now.length);
+const show=v=>{const s=RANKS[v];[...f.children].forEach((c,i)=>c.dataset.r=s[i]);const n=r=>[...s].filter(c=>r.includes(c)).length.toLocaleString('en');
+$('k1').textContent=n('1');$('k2').textContent=n('2');$('k3').textContent=n('34');$('k4').textContent=n('x');for(const k of['before','now'])$('b-'+k).setAttribute('aria-pressed',k===v)};
+$('b-before').onclick=()=>show('before');$('b-now').onclick=()=>show('now');show('now');
+$('when').textContent=UPDATED;$('note').textContent=NOTE;
+for(const r of ROWS){const tr=el('tr');r.forEach((c,i)=>{const td=el('td',c);if(i)td.dataset.l=i===1?'Before':'Now';tr.append(td)});$('rows').append(tr)}
+for(const [h,t] of NEEDS){const li=el('li');li.append(el('h3',h),el('p',t,'soft'));$('needs').append(li)}
+const fail=m=>{for(const i of['old','new'])$(i).replaceChildren(el('p',m,'none'))};
+try{
+const [{start},{t:init},wasm,sessions,lessons]=await Promise.all([import('./engine.js'),import('./sqlite3.js'),fetch('sqlite3.wasm').then(r=>r.arrayBuffer()),fetch('sessions.json').then(r=>r.json()),fetch('lessons.json').then(r=>r.json())]);
+const m=await start(init,wasm);sessions.forEach(s=>m.addSession(s.id,s.title,s.messages));lessons.forEach(l=>m.addLesson(l));
+const list=(box,hits)=>{if(!hits.length)return box.replaceChildren(el('p','Nothing found','none'));const o=el('ol',null,'hits');for(const h of hits.slice(0,3)){const li=el('li');li.append(el('b',h.title||h.session),el('span',(h.role==='user'?'You: ':'Agent: ')+(h.text.length>260?h.text.slice(0,260)+'…':h.text),'soft'));o.append(li)}box.replaceChildren(o)};
+const ask=()=>{const q=$('q').value.trim();if(!q)return;list($('old'),m.before(q));list($('new'),m.now(q))};
+const pick=(box,arr,fn)=>arr.forEach(a=>{const b=el('button',a.label??a);b.onclick=()=>fn(a);box.append(b)});
+pick($('qs'),['why do reports show the wrong day?','what broke checkout during the deploy?','why were some customers charged twice','rate limiting'],a=>{$('q').value=a;ask()});
+$('q').oninput=ask;ask();
+const told=()=>{const e=$('e').value.trim(),t=$('t').value.trim();const r=m.advise(e?{kind:'failure',error:e}:{kind:'task',text:t},'demo/shop');$('told').textContent=r.text||'Nothing. No lesson fits, so the agent is not interrupted.'};
+pick($('ts'),[{label:'Task: support another agent',t:'Add a parser so we can read sessions from the Zed agent'},{label:'Task: speed up a table',t:'Orders page is slow, add an index on the orders table in a migration'},{label:'Task: unrelated',t:'Change the colour of the footer links'},{label:'Error: npm test',e:'Exit code 1\nnpm error Missing script: "test"'}],a=>{$('t').value=a.t||'';$('e').value=a.e||'';told()});
+$('t').oninput=()=>{$('e').value='';told()};$('e').oninput=told;told();
+const clean=()=>{const r=m.redact($('s').value),box=$('clean');box.replaceChildren();r.text.split(/(\[removed[^\]]*\])/).forEach(p=>box.append(/^\[removed/.test(p)?el('mark',p):p))};
+$('s').value='export STRIPE_KEY='+'sk_li'+'ve_51HxQ2eLk9vTzR4mN8pWcY7b\npsql postgres://shop:hunter2-prod@db.internal:5432/orders\nAuthorization: Bearer '+'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U'+'\n# still useful, so it stays:\ngit checkout 9f3c1a7e2b\npassword: string;\nmax_tokens=4096';
+$('s').oninput=clean;clean();
+// Keep what was typed when a new version of the page loads
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({q:$('q').value,t:$('t').value,e:$('e').value}));hot?.ready?.(d=>{if(!d?.q&&!d?.t&&!d?.e)return;for(const k of['q','t','e'])if(typeof d[k]==='string')$(k).value=d[k];ask();told()});
+let n=0;const read=async file=>{if(!file)return;const box=$('mine');box.hidden=false;box.replaceChildren(el('p','Reading…'));let r;
+try{r=m.readTranscript(await file.text())}catch{r=null}
+if(!r||!r.messages.length)return box.replaceChildren(el('p','No Claude Code session found in this file.','none'));
+const id='own'+(++n);m.addSession(id,'Your session: '+file.name.slice(0,20),r.messages);
+const a=el('div');a.append(el('h3',r.commands+' commands, '+r.failed+' failed'),el('p','It is now part of the memory above: ask it a question about this session.','soft'));
+const k=r.removed.map(x=>x.count+' × '+x.kind).join(', ');a.append(el('p',k?'Would be removed before sharing: '+k+'.':'No secrets found.','soft'));
+const b=el('div');b.append(el('h3','Lessons found without a model'));if(r.lessons.length){const u=el('ul',null,'hits');r.lessons.forEach(l=>u.append(el('li',l.lesson)));b.append(u)}else b.append(el('p','None. No command failed to run and then worked in another form.','soft'));
+box.replaceChildren(a,b);ask()};
+$('f').onchange=e=>read(e.target.files[0]);const d=$('drop');
+d.ondragover=e=>{e.preventDefault();d.classList.add('over')};d.ondragleave=()=>d.classList.remove('over');d.ondrop=e=>{e.preventDefault();d.classList.remove('over');read(e.dataTransfer.files[0])};
+}catch(err){fail('The live demo could not start in this browser.');console.error(err)}
+</script></body></html>

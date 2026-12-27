@@ -1,0 +1,178 @@
+[
+ {
+  "id": "rate",
+  "title": "Protect the public API",
+  "messages": [
+   {
+    "role": "user",
+    "text": "The public API needs rate limiting before launch. One customer already sent 40k requests in a minute."
+   },
+   {
+    "role": "assistant",
+    "text": "Added a token bucket per API key in Redis: 100 requests a minute, burst of 20. It lives in middleware/limit.ts and answers 429 with Retry-After."
+   },
+   {
+    "role": "user",
+    "text": "Internal services should not be limited."
+   },
+   {
+    "role": "assistant",
+    "text": "Requests signed with the service key skip the bucket."
+   }
+  ]
+ },
+ {
+  "id": "cookies",
+  "title": "Logout does not log people out",
+  "messages": [
+   {
+    "role": "user",
+    "text": "People stay signed in on other devices after they log out."
+   },
+   {
+    "role": "assistant",
+    "text": "JWTs cannot be revoked. I replaced them with server-side session cookies stored in Redis, 24 hour lifetime, so logout deletes the session everywhere."
+   }
+  ]
+ },
+ {
+  "id": "flaky",
+  "title": "CI fails one run in five",
+  "messages": [
+   {
+    "role": "user",
+    "text": "The checkout tests pass locally and fail on CI about one run in five."
+   },
+   {
+    "role": "assistant",
+    "text": "Two test files shared one Postgres database. Each worker now gets its own schema, named after the worker id. 50 runs in a row are green."
+   }
+  ]
+ },
+ {
+  "id": "money",
+  "title": "Totals off by one paisa",
+  "messages": [
+   {
+    "role": "user",
+    "text": "Some invoices are off by 0.01 from the payment provider."
+   },
+   {
+    "role": "assistant",
+    "text": "We added prices as floats. All amounts are now integers in paise, and rounding happens once, on the tax line, half to even. The rule is in billing/money.ts."
+   }
+  ]
+ },
+ {
+  "id": "migrate",
+  "title": "Deploy locked the orders table",
+  "messages": [
+   {
+    "role": "user",
+    "text": "Yesterday's deploy froze checkout for four minutes."
+   },
+   {
+    "role": "assistant",
+    "text": "The migration added an index on orders without CONCURRENTLY, which locks writes. Large tables must use CREATE INDEX CONCURRENTLY in a migration marked no-transaction."
+   }
+  ]
+ },
+ {
+  "id": "parser",
+  "title": "Add a parser for Zed",
+  "messages": [
+   {
+    "role": "user",
+    "text": "Add support for reading Zed sessions."
+   },
+   {
+    "role": "assistant",
+    "text": "The parser was fine but never ran: new parsers must also be listed in PARSERS in src/registry.ts and in the docs table that docs.test.ts reads."
+   }
+  ]
+ },
+ {
+  "id": "webhook",
+  "title": "Customers charged twice",
+  "messages": [
+   {
+    "role": "user",
+    "text": "Three customers were charged twice last night."
+   },
+   {
+    "role": "assistant",
+    "text": "The provider retries webhooks after 10 seconds and our handler was slow. We now store the event id first and ignore repeats, then do the work in a queue."
+   }
+  ]
+ },
+ {
+  "id": "images",
+  "title": "Uploads fail for big photos",
+  "messages": [
+   {
+    "role": "user",
+    "text": "Photos from new phones fail to upload."
+   },
+   {
+    "role": "assistant",
+    "text": "nginx rejected bodies over 8 MB. Raised client_max_body_size to 25m and the browser now shrinks images to 2560 px before sending."
+   }
+  ]
+ },
+ {
+  "id": "search",
+  "title": "Product search feels slow",
+  "messages": [
+   {
+    "role": "user",
+    "text": "Product search takes two seconds."
+   },
+   {
+    "role": "assistant",
+    "text": "The query used ILIKE with a leading wildcard. A trigram index on products.name brought it to 40 ms."
+   }
+  ]
+ },
+ {
+  "id": "tz",
+  "title": "Reports show the wrong day",
+  "messages": [
+   {
+    "role": "user",
+    "text": "The daily report counts late evening orders on the next day."
+   },
+   {
+    "role": "assistant",
+    "text": "The server groups by UTC date. Reports now convert to the shop's own time zone before grouping, see reports/day.sql."
+   }
+  ]
+ },
+ {
+  "id": "cache",
+  "title": "Prices stay old after an edit",
+  "messages": [
+   {
+    "role": "user",
+    "text": "Editing a price does not change the shop page for an hour."
+   },
+   {
+    "role": "assistant",
+    "text": "The page is cached at the edge for 60 minutes. Saving a product now purges its cache tag, so the change shows within seconds."
+   }
+  ]
+ },
+ {
+  "id": "types",
+  "title": "Build passes, editor shows errors",
+  "messages": [
+   {
+    "role": "user",
+    "text": "My editor shows type errors that the build does not."
+   },
+   {
+    "role": "assistant",
+    "text": "The API types are generated. Run pnpm generate after changing schema.graphql; never edit src/gen by hand, the next build overwrites it."
+   }
+  ]
+ }
+]

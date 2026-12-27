@@ -345,9 +345,14 @@ const COMMON = new Set(
     "line test tests run code add fix make get set new all any out its has does should must need using function " +
     "class type value return please want change update issue problem work working").split(" ")
 );
+/** Crude on purpose: "invoices" and "invoice", "caching" and "cache" must meet. */
+const stem = (w: string) => (w.length < 5 ? w : w.replace(/ies$/, "y").replace(/(ing|ed|es|s)$/, "").replace(/e$/, ""));
 export function keywords(text: string): Set<string> {
   return new Set(
-    (text.toLowerCase().match(/[\p{L}\p{N}_]{3,}/gu) ?? []).filter((w) => !COMMON.has(w) && !/^\d+$/.test(w))
+    // Split camelCase and snake_case too: a task says "rate limit", code says rateLimit
+    (text.replace(/([a-z\d])([A-Z])/g, "$1 $2").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])
+      .filter((w) => !COMMON.has(w) && !/^\d+$/.test(w))
+      .map(stem)
   );
 }
 

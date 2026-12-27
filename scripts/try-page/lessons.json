@@ -1,0 +1,103 @@
+[
+ {
+  "project": "demo/shop",
+  "status": "proven",
+  "title": "`npm test` does not run as is here",
+  "trigger": "Running npm test: Missing script test",
+  "lesson": "`npm test` fails with \"Missing script: test\". Use `pnpm run test:unit`.",
+  "errorSignature": "npm error Missing script: \"test\"",
+  "command": "npm test",
+  "source": "command",
+  "evidence": [
+   {
+    "sessionId": "flaky",
+    "failedCommand": "npm test",
+    "passedCommand": "pnpm run test:unit"
+   }
+  ]
+ },
+ {
+  "project": "demo/shop",
+  "status": "proven",
+  "title": "New parsers are registered in two more places",
+  "trigger": "adding a parser or support for another agent such as Zed, Cursor, Codex",
+  "lesson": "Also add it to PARSERS in src/registry.ts and to the table in docs/agents.md; docs.test.ts fails otherwise.",
+  "files": [
+   "src/registry.ts",
+   "docs/agents.md"
+  ],
+  "source": "model",
+  "evidence": [
+   {
+    "sessionId": "parser",
+    "quote": "must also be listed in PARSERS in src/registry.ts"
+   }
+  ]
+ },
+ {
+  "project": "demo/shop",
+  "status": "proven",
+  "title": "Money is whole paise, rounded once",
+  "trigger": "prices, invoices, totals, tax, discount, payment amounts in billing",
+  "lesson": "Use the integer helpers in billing/money.ts. Round only on the tax line, half to even; rounding per item makes totals differ from the payment provider.",
+  "files": [
+   "billing/money.ts"
+  ],
+  "source": "model",
+  "evidence": [
+   {
+    "sessionId": "money",
+    "quote": "rounding happens once, on the tax line"
+   }
+  ]
+ },
+ {
+  "project": "demo/shop",
+  "status": "proven",
+  "title": "Indexes on large tables need CONCURRENTLY",
+  "trigger": "database migration adding an index or column to orders, customers, events tables",
+  "lesson": "Write CREATE INDEX CONCURRENTLY and mark the migration no-transaction. A plain index locks writes and stopped checkout once.",
+  "files": [
+   "migrations"
+  ],
+  "source": "model",
+  "evidence": [
+   {
+    "sessionId": "migrate",
+    "quote": "Large tables must use CREATE INDEX CONCURRENTLY"
+   }
+  ]
+ },
+ {
+  "project": "demo/shop",
+  "status": "proven",
+  "title": "src/gen is generated",
+  "trigger": "API types, schema.graphql, type errors in src/gen",
+  "lesson": "Never edit src/gen. Change schema.graphql, then run `pnpm generate`.",
+  "files": [
+   "src/gen",
+   "schema.graphql"
+  ],
+  "source": "model",
+  "evidence": [
+   {
+    "sessionId": "types",
+    "quote": "never edit src/gen by hand"
+   }
+  ]
+ },
+ {
+  "project": "demo/shop",
+  "status": "proven",
+  "title": "Webhook handlers must accept repeats",
+  "trigger": "webhook handler for payment provider events, retries, charged twice",
+  "lesson": "Store the event id before doing any work and ignore ids already stored; the provider sends again after 10 seconds.",
+  "source": "model",
+  "evidence": [
+   {
+    "sessionId": "webhook",
+    "quote": "store the event id first and ignore repeats"
+   }
+  ]
+ }
+]
